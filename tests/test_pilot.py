@@ -63,6 +63,15 @@ class Phone(unittest.TestCase):
         self.run_for(2)
         self.assertEqual(self.state["log"], "flight-001.log")
 
+    def test_levelling_after_the_landing_keeps_the_log(self):
+        self.fly()
+        self.tap()
+        self.run_for(2.5)
+        self.assertLess(self.state["drone"]["height"], 15)
+        pilot.start()
+        self.run_for(5)
+        self.assertEqual(self.state["log"], "flight-001.log")
+
     def test_never_takes_off_without_an_answer_from_our_program(self):
         for why in ("factory", "silent"):
             with self.subTest(why=why):

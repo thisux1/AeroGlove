@@ -119,6 +119,7 @@ class World:
         self.fw.drone_config.LINK = link
         self.fw.drone_config.FLIGHT_MODE = flight_mode
         self.fw.drone_config.OBSTACLE_BRAKE = brake
+        self.fw.drone_config.BRAKE_COAST_S = 1 / quad.DRAG
         self.hw.tof.see = self._ahead
         self.fw.glove_config.LOG_SECONDS = 0  # a simulated flight should leave no files behind
         for name in glove_settings:

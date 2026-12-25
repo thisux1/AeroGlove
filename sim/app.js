@@ -307,6 +307,7 @@ function message(s) {
   if (s.drone?.empty) return s.state === 'idle' ? 'batteryChange' : 'batteryLanding'
   if (s.state === 'landing') return 'landing'
   if (s.drone?.braking) return 'braking'
+  if (s.drone?.blind) return 'blind'
   if (s.state === 'flying' && s.drone?.low) return 'batteryLow'
   if (s.state === 'flying') return cockpit.sensor === 'live' ? 'flyingPhone' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
   if (s.gloveFlying) return 'outOfSync'

@@ -12,13 +12,14 @@ from battery import Battery
 import drone_config as cfg
 from protocol import (
     ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_AIRBORNE, FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW,
-    FLAG_BRAKING, FLAG_RANGER_FAULT, pack_telemetry, seq_is_newer)
+    FLAG_BRAKING, FLAG_BRAKE_BLIND, pack_telemetry, seq_is_newer)
 
 LINK_OK = "ok"
 LINK_HOLD = "hold"
 LINK_LOST = "lost"
 
 WATCH_MS = 50
+LANDING_MS = 10000  # nobody tells when the motors stop; this is enough from 3 m up
 REPORT_MS = 200
 
 
@@ -37,6 +38,7 @@ class Receiver:
         self._last_ms = None
         self._last_seq = None
         self._last_action = ACTION_NONE
+        self._flew_ms = None
         self._watched_ms = self._reported_ms = time.ticks_ms()
 
     def step(self, cmd):
@@ -83,7 +85,12 @@ class Receiver:
             return
         self._watched_ms = now
         self.states = self.craft.read_states()
-        self.battery.update(self.states[7] / 100, self.airborne, dt)
+        if self.airborne:
+            self._flew_ms = now
+        loaded = self._flew_ms is not None and time.ticks_diff(now, self._flew_ms) < LANDING_MS
+        if not loaded:
+            self._flew_ms = None
+        self.battery.update(self.states[7] / 100, loaded, dt)
         if self.battery.empty and self.airborne:
             print("battery at", self.states[7] / 100, "V, landing")
             self._land()
@@ -103,8 +110,8 @@ class Receiver:
             return pack_telemetry(self.states, flags)
         if self.brake.active and self.airborne:
             flags |= FLAG_BRAKING
-        if self.brake.fault:
-            flags |= FLAG_RANGER_FAULT
+        if self.brake.blind and self.airborne:
+            flags |= FLAG_BRAKE_BLIND
         return pack_telemetry(self.states, flags, self.brake.range_cm)
 
     def _control(self, rol, pit, yaw, thr):

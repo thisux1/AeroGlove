@@ -65,7 +65,8 @@ function land() {
 // ---------------------------------------------------------------- Loop
 
 function advance(ms) {
-  const live = cockpit.sensor === 'live' && imu.ready && !imu.silent(performance.now())
+  // Without a gyroscope the estimate crawls after the hand, seconds late.
+  const live = cockpit.sensor === 'live' && imu.ready && imu.hasGyro && !imu.silent(performance.now())
   if (live) firmware.python.motion(...imu.read(ms / 1000, swipe.turn(ms / 1000)).imu)
   const was = state
   state = JSON.parse(firmware.python.frame(Math.round(ms / TICK_MS), live, input.up, input.down, input.action))
@@ -112,6 +113,7 @@ function flightMessage() {
   if (!state.drone) return 'waitingDrone'
   if (state.drone.empty) return inAir() ? 'batteryLanding' : 'batteryChange'
   if (state.drone.braking) return 'braking'
+  if (state.drone.blind) return 'blind'
   if (state.drone.airborne) return state.drone.low ? 'batteryLow' : 'flyingPhone'
   if (inAir()) return 'landing'
   if (state.gloveFlying) return 'outOfSync'

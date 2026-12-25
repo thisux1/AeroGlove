@@ -12,7 +12,7 @@ import time
 PERIOD_MS = 200
 GROUND_CM = 10
 SETTLED_MS = 3000  # on the ground for this long: safe to write
-SILENT_MS = 20000  # with no news, or a height that drifted, the drone has landed by now
+SILENT_MS = 20000  # without a link, or with a height that drifted, the drone has landed by now
 KEEP = 5
 
 MAGIC = b"AeroGlove log 1\n"
@@ -58,8 +58,11 @@ class FlightLog:
             self._high_ms = now
         if self.recording:
             self._add(glove, drone, now)
-            settled = drone and time.ticks_diff(now, self._high_ms) > SETTLED_MS
-            if settled or time.ticks_diff(now, self._air_ms) > SILENT_MS:
+            settled = time.ticks_diff(now, self._high_ms) > SETTLED_MS
+            forgotten = time.ticks_diff(now, self._air_ms) > SILENT_MS
+            # A drone that is mute but still hears the glove may well be flying.
+            gone = drone or not glove.logic.flying or not glove.link.linked()
+            if (drone and settled) or (forgotten and gone):
                 self._save()
         self._slowest_ms = 0
         self._action = 0

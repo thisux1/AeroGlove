@@ -159,10 +159,14 @@ conector de expansão do pyDrone:
 
 Depois use `OBSTACLE_BRAKE = True` e `FLIGHT_MODE = 1` em `drone/drone_config.py`. Ele limita o
 comando para frente pela distância e pela rapidez com que ela diminui, e só inclina para trás
-para parar. No simulador ele para a uns 70 cm da parede e dá conta de até 3 m/s; o sensor
-enxerga menos de 4 m, então acima disso não há garantia. Ele só olha para frente: não vê os
-lados nem atrás, e vidro ou superfície preta podem não responder. Se o sensor morrer em voo, o
-drone avisa e avança devagar. Se faltar ao ligar, o drone não voa.
+para parar. No simulador ele para a uns 70 cm da parede.
+
+Um drone inclinado vê o chão antes da parede, ainda mais voando baixo, então o freio também
+segura a velocidade ao que consegue parar dentro do que enxerga. Para isso ele confia na altura
+do drone, que vem do barômetro: com a leitura 30 cm abaixo do real, o pior drone simulado parou a
+12 cm da parede. Ele só olha para frente: não vê os lados nem atrás, e vidro ou superfície preta
+podem não responder. Se o sensor morrer em voo, o drone avisa e avança devagar. Se faltar ao
+ligar, o drone não voa.
 
 ---
 
@@ -318,7 +322,7 @@ lendo, e mais dois.
 | Bytes | Campo |
 | :--- | :--- |
 | 0-17 | Nove valores + 32768: roll, pitch, yaw (0,01°), quatro comandos, bateria (10 mV), altura (cm) |
-| 18 | `0xA0` mais sinais: 1 no ar, 2 bateria fraca, 4 bateria no fim, 8 freando, 16 sensor de distância mudo |
+| 18 | `0xA0` mais sinais: 1 no ar, 2 bateria fraca, 4 bateria no fim, 8 freando, 16 avanço limitado por falta de visão |
 | 19 | Distância à frente em unidades de 2 cm, 0 quando não vê nada |
 
 O ESP-NOW acrescenta a versão e um checksum. Está tudo em `shared/protocol.py`.

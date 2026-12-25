@@ -139,7 +139,8 @@ def direction(rows, stick, angle):
 
 
 def events(rows):
-    names = ((protocol.FLAG_BRAKING, "braking for an obstacle"), (protocol.FLAG_RANGER_FAULT, "distance sensor silent"),
+    names = ((protocol.FLAG_BRAKING, "braking for an obstacle"),
+             (protocol.FLAG_BRAKE_BLIND, "brake without sight, forward limited"),
              (protocol.FLAG_BATTERY_LOW, "battery low"))
     for flag, name in names:
         found = runs(rows, lambda r, flag=flag: r["up"] and r["flags"] & flag)

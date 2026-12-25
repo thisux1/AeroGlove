@@ -2,7 +2,7 @@
 
 import json
 
-from protocol import FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW, FLAG_BRAKING, FLAG_RANGER_FAULT
+from protocol import FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW, FLAG_BRAKING, FLAG_BRAKE_BLIND
 from world import World
 
 ALERT_PIN = 4
@@ -29,7 +29,7 @@ def describe(drone):
         "low": bool(flags & FLAG_BATTERY_LOW),
         "empty": bool(flags & FLAG_BATTERY_EMPTY),
         "braking": bool(flags & FLAG_BRAKING),
-        "blind": bool(flags & FLAG_RANGER_FAULT),
+        "blind": bool(flags & FLAG_BRAKE_BLIND),
     }
 
 

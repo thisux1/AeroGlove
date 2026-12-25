@@ -70,6 +70,7 @@ Nervoso demais? Suba `TILT_FULL_SCALE_DEG` para 45 ou 60.
       confundir o chão com um obstáculo.
 - [ ] No ar, devagar, contra algo macio, como um lençol pendurado. Depois um pouco mais rápido.
 - [ ] Se parar tarde, aumente `BRAKE_STOP_CM`. Se ficar balançando para frente e para trás,
-      diminua `BRAKE_LEAN_BACK`.
+      diminua `BRAKE_LEAN_BACK`. Se ficar lento demais em espaço aberto, diminua um pouco
+      `BRAKE_COAST_S`.
 
 Ele não vê os lados, atrás, nem vidro. Ajuda um piloto atento e não substitui nenhum.

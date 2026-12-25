@@ -67,6 +67,6 @@ Too nervous? Raise `TILT_FULL_SCALE_DEG` to 45 or 60.
       should not take the floor for an obstacle.
 - [ ] In the air, slowly, against something soft such as a hanging sheet. Then a little faster.
 - [ ] If it stops late, raise `BRAKE_STOP_CM`. If it rocks back and forth, lower
-      `BRAKE_LEAN_BACK`.
+      `BRAKE_LEAN_BACK`. If it is too slow in open space, lower `BRAKE_COAST_S` a little.
 
 It does not see to the sides, behind, or glass. It helps an attentive pilot and replaces none.

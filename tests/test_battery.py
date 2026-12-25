@@ -77,6 +77,20 @@ class LowBattery(BatteryCase):
         world.run(1.2)
         self.assertEqual(world.craft.calls[-1], "stop")
 
+    def test_a_landing_by_the_pilot_is_not_blamed_on_the_battery(self):
+        world = self.hovering()
+        world.press(World.UP_PIN)
+        world.run(4)
+        world.press(World.UP_PIN, False)
+        self.volts(world, 3.25)  # low, but not empty, for as long as the motors pull
+        world.run(3)
+        world.tap(World.ACTION_PIN)
+        while world.craft.state == "landing":
+            self.assertFalse(world.receiver.battery.empty)
+            world.run(0.1)
+        self.assertEqual(world.craft.state, "idle")
+        self.assertGreater(world.seconds, 12)
+
     def test_refuses_to_take_off_with_a_flat_battery(self):
         world = World()
         self.volts(world, 3.25)  # at rest, with nothing pulling it down

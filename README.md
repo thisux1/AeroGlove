@@ -159,10 +159,14 @@ pyDrone's expansion header:
 
 Then set `OBSTACLE_BRAKE = True` and `FLIGHT_MODE = 1` in `drone/drone_config.py`. It limits
 the forward stick by the distance and by how fast it shrinks, and leans back only to stop. In
-the simulator it stops about 70 cm from the wall and copes with up to 3 m/s; the sensor sees
-less than 4 m, so nothing can be promised above that. It looks ahead only: not to the sides,
-not behind, and glass or black surfaces may not answer. If the sensor dies in flight, the drone
-says so and flies forward slowly. If it is missing at power-up, the drone does not fly.
+the simulator it stops about 70 cm from the wall.
+
+A leaning drone sees the floor before the wall, more so when it flies low, so the brake also
+holds back the speed to what it can stop within sight. For that it trusts the drone's height,
+which comes from the barometer: with a reading 30 cm too low, the worst simulated drone stopped
+12 cm from the wall. It looks ahead only: not to the sides, not behind, and glass or black
+surfaces may not answer. If the sensor dies in flight, the drone says so and flies forward
+slowly. If it is missing at power-up, the drone does not fly.
 
 ---
 
@@ -318,7 +322,7 @@ them, and two more.
 | Bytes | Field |
 | :--- | :--- |
 | 0-17 | Nine values + 32768: roll, pitch, yaw (0.01°), four sticks, battery (10 mV), height (cm) |
-| 18 | `0xA0` plus flags: 1 in the air, 2 battery low, 4 battery empty, 8 braking, 16 distance sensor silent |
+| 18 | `0xA0` plus flags: 1 in the air, 2 battery low, 4 battery empty, 8 braking, 16 forward limited for lack of sight |
 | 19 | Distance ahead in units of 2 cm, 0 when nothing is in sight |
 
 ESP-NOW adds the version and a checksum. Everything is in `shared/protocol.py`.

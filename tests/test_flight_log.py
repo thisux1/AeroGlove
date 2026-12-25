@@ -87,6 +87,15 @@ class Recording(LogCase):
         world.run(15)
         self.assertEqual(self.files(), ["flight-001.log"])
 
+    def test_not_written_while_only_the_way_back_is_dead(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = self.hovering(link, LOG_SECONDS=60)
+                world.glove.link.receive = lambda: None
+                world.run(30)
+                self.assertEqual(world.craft.state, "flying")
+                self.assertEqual(self.files(), [])
+
     def test_a_height_that_drifted_does_not_lose_the_flight(self):
         world = self.hovering(LOG_SECONDS=60)
         read_states = world.craft.read_states

@@ -52,7 +52,8 @@ def _trusted():
 
 
 def boot():
-    global _hw, _fw, _link
+    global _hw, _fw, _link, _glove
+    _glove = None
     _hw = fakehw.Hardware(lambda: 0.5)
     _fw = _hw.load()
     _link = PageLink()
@@ -68,7 +69,9 @@ def start():
     """A new glove, which calibrates as soon as the sensor is live."""
     global _glove
     _hw.i2c.broken = False
+    log = _glove.log if _glove else None  # it may still be waiting to be saved
     _glove = _fw.glove.build()
+    _glove.log = log or _glove.log
 
 
 def gentle(on):

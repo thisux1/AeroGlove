@@ -3,6 +3,7 @@ from math import cos, pi, sin
 
 import context  # noqa: F401
 import protocol as p
+import quad
 import room
 from test_flight import LINKS, FlightCase
 from world import World
@@ -89,19 +90,52 @@ class Braking(BrakeCase):
             tracks.append(world.craft.pos[0])
         self.assertAlmostEqual(tracks[0], tracks[1], delta=0.02)
 
-    def test_the_floor_is_not_an_obstacle(self):
+    def test_the_floor_is_not_an_obstacle_but_slows_it_down(self):
         world = self.braked()
         world.press(World.DOWN_PIN)
         world.run(0.8)
         world.press(World.DOWN_PIN, False)
         world.hand.pitch = 30
-        worst = 100
-        world.run(0.5)
-        for _ in range(12):
+        sticks, flags = [], 0
+        for _ in range(20):
             world.run(0.1)
-            worst = min(worst, world.receiver.sticks[1])
-        self.assertLess(world.craft.pos[2], 0.6)
-        self.assertGreater(worst, 90)
+            sticks.append(world.receiver.sticks[1])
+            flags |= world.glove.drone.flags
+        self.assertLess(world.craft.pos[2], 0.65)
+        self.assertGreater(world.craft.vel[0], 1)
+        self.assertFalse(flags & p.FLAG_BRAKING)
+        self.assertTrue(flags & p.FLAG_BRAKE_BLIND)
+        self.assertLess(min(sticks), 80)
+
+    def test_stops_drones_that_lean_and_glide_otherwise(self):
+        # Nobody has measured a pyDrone, so the settings it ships with have to stand a lot.
+        self.addCleanup(setattr, quad, "MAX_TILT", quad.MAX_TILT)
+        self.addCleanup(setattr, quad, "DRAG", quad.DRAG)
+        for degrees, drag in ((12, 0.5), (20, 0.5), (30, 0.5), (30, 0.9), (12, 1.8), (30, 1.8)):
+            for climb in (0, 1.2):
+                with self.subTest(degrees=degrees, drag=drag, climb=climb):
+                    quad.MAX_TILT, quad.DRAG = degrees * pi / 180, drag
+                    world = self.braked()
+                    world.fw.drone_config.BRAKE_COAST_S = 2.0
+                    world.press(World.UP_PIN)
+                    world.run(climb)
+                    world.press(World.UP_PIN, False)
+                    world.hand.pitch = 30
+                    world.run(12)
+                    self.assertFalse(world.craft.crashed)
+                    self.assertGreater(self.gap(world), 0.4)
+                    self.assertLess(self.gap(world), 2)
+
+    def test_a_barometer_that_drifted_does_not_blind_it(self):
+        for offset in (-90, -60, -45, -30, 40):
+            with self.subTest(offset=offset):
+                world = self.braked()
+                read_states = world.craft.read_states
+                world.craft.read_states = lambda read=read_states, offset=offset: read()[:8] + (read()[8] + offset,)
+                world.hand.pitch = 30
+                world.run(14)
+                self.assertFalse(world.craft.crashed)
+                self.assertGreater(self.gap(world), 0.4)
 
     def test_does_not_retreat_from_something_that_comes_closer(self):
         world = self.braked()
@@ -123,7 +157,7 @@ class Sensor(BrakeCase):
                 world.hand.pitch = 30
                 world.run(1)
                 self.assertEqual(world.receiver.sticks[1], 30)
-                self.assertTrue(world.glove.drone.flags & p.FLAG_RANGER_FAULT)
+                self.assertTrue(world.glove.drone.flags & p.FLAG_BRAKE_BLIND)
                 self.assertEqual(world.craft.state, "flying")
 
     def test_seeing_nothing_is_not_a_fault(self):

@@ -18,12 +18,12 @@ class Battery:
         self._low_ms = 0
         self._empty_ms = 0
 
-    def update(self, volts, flying, dt_ms):
+    def update(self, volts, loaded, dt_ms):
         if not MIN_V < volts < MAX_V:
             self._low_ms = self._empty_ms = 0
             return
-        # Nothing pulls the voltage down on the ground, so there the warning level is the end.
-        end = cfg.BATTERY_LAND_V if flying else cfg.BATTERY_WARN_V
+        # With the motors off nothing pulls the voltage down, so there the warning level is the end.
+        end = cfg.BATTERY_LAND_V if loaded else cfg.BATTERY_WARN_V
         self._low_ms = self._low_ms + dt_ms if volts <= cfg.BATTERY_WARN_V else 0
         self._empty_ms = self._empty_ms + dt_ms if volts <= end else 0
         self.low = self.low or self._low_ms >= SUSTAINED_MS
