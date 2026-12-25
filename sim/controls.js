@@ -2,7 +2,7 @@
 
 export const WRIST_SPEED = 110 // degrees per second while a wrist button is held
 const SWIPE_DEG = 0.35 // of wrist per pixel dragged
-const MIN_PRESS_MS = 70 // a quick tap still has to outlast the firmware's debounce
+export const MIN_PRESS_MS = 70 // a quick tap still has to outlast the firmware's debounce
 
 export const clamp = (v, limit = 1) => Math.max(-limit, Math.min(limit, v))
 
@@ -35,6 +35,20 @@ export function holdButton(button, apply, instead) {
   button.addEventListener('keyup', e => { if (e.key === 'Enter') set(false) })
   button.addEventListener('blur', () => set(false))
   button.addEventListener('contextmenu', e => e.preventDefault())
+}
+
+/** Calls `moved` with the pixels a finger travels sideways over `area`. */
+export function dragSideways(area, moved) {
+  let x = 0
+  area.addEventListener('pointerdown', e => {
+    area.setPointerCapture(e.pointerId)
+    x = e.clientX
+  })
+  area.addEventListener('pointermove', e => {
+    if (!area.hasPointerCapture(e.pointerId)) return
+    moved(e.clientX - x)
+    x = e.clientX
+  })
 }
 
 /** A swipe is paid out as a wrist turn the firmware can follow, not as a jump. */

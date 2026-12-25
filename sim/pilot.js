@@ -2,7 +2,7 @@
 // Whatever goes wrong here ends in silence, and the drone lands when it hears nothing.
 import { DroneRadio } from './bluetooth.js'
 import { Cockpit, screenAngle } from './cockpit.js'
-import { holdButton, Swipe } from './controls.js'
+import { dragSideways, holdButton, Swipe } from './controls.js'
 import { loadFirmware } from './firmware.js'
 import { setText, showBattery } from './panel.js'
 import { PhoneImu } from './phone.js'
@@ -183,16 +183,7 @@ function setup() {
     language = language === 'pt' ? 'en' : 'pt'
     translate()
   })
-  let x = 0
-  $('swipe').addEventListener('pointerdown', e => {
-    $('swipe').setPointerCapture(e.pointerId)
-    x = e.clientX
-  })
-  $('swipe').addEventListener('pointermove', e => {
-    if (!$('swipe').hasPointerCapture(e.pointerId)) return
-    swipe.drag(e.clientX - x)
-    x = e.clientX
-  })
+  dragSideways($('swipe'), pixels => swipe.drag(pixels))
   // A hidden page gets no more frames: a call, the lock button, another app.
   document.addEventListener('visibilitychange', () => { if (document.hidden) land() })
   addEventListener('pagehide', land)

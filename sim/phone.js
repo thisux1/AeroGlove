@@ -7,6 +7,7 @@ const G = 9.80665
 const RAD = Math.PI / 180
 const SETTLE_MS = 500
 const SILENCE_MS = 250
+const MAX_FRESH = 60 // a hidden page keeps hearing the phone, but reads nothing
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -57,6 +58,7 @@ export class PhoneImu {
     this.hasGyro = Boolean(r) && finite(r.alpha, r.beta, r.gamma)
     const gyro = this.hasGyro ? [r.alpha * RAD, r.beta * RAD, r.gamma * RAD] : [0, 0, 0]
     this._fresh.push([...this._toGlove(scale(accel, this._sign)), ...this._toGlove(gyro)])
+    if (this._fresh.length > MAX_FRESH) this._fresh.shift()
   }
 
   _align() {

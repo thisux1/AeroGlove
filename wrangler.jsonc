@@ -1,0 +1,9 @@
+// The site, on Cloudflare Pages. publish.py fills build/site and deploys pair/ first.
+{
+  "name": "aeroglove",
+  "pages_build_output_dir": "./build/site",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room", "script_name": "aeroglove-pair" }]
+  }
+}

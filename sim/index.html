@@ -14,7 +14,8 @@
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
-      "micropython": "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.29.0-6/micropython.mjs"
+      "micropython": "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.29.0-6/micropython.mjs",
+      "uqr": "https://cdn.jsdelivr.net/npm/uqr@0.1.3/dist/index.mjs"
     }
   }
   </script>
@@ -55,8 +56,12 @@
           <button id="right"><span data-t="right"></span><kbd>E</kbd></button>
           <button id="flick" class="wide"><span data-t="flick"></span><kbd>G</kbd></button>
         </div>
-        <button id="immerse"><b data-t="immerse"></b><small id="immerseHint"></small></button>
+        <div class="ways">
+          <button id="pair"><b data-t="pair"></b><small data-t="pairHint"></small></button>
+          <button id="immerse"><b data-t="immerse"></b><small id="immerseHint"></small></button>
+        </div>
       </div>
+      <div id="pairing" hidden><div id="qr" role="img" data-t-label="scan"></div><button id="copy" data-t="copyLink"></button></div>
       <div id="level" class="cockpit" aria-hidden="true"><i></i></div>
     </section>
 

@@ -34,7 +34,11 @@ Voe sem o hardware, no celular ou no computador: **<https://aeroglove.pages.dev>
 roda os próprios arquivos `.py` deste repositório, luva e receptor, em MicroPython compilado
 para WebAssembly.
 
-**No celular, o celular é a luva.** No modo imersivo, o acelerômetro e o giroscópio dele são
+**O celular é a luva.** No computador, *Pilotar com o celular* mostra um código. Leia com a
+câmera, e inclinar o celular pilota o drone na tela grande. De preferência com os dois no mesmo
+Wi-Fi, onde eles se falam direto.
+
+**Ou o celular é tudo**, no modo imersivo. Dos dois jeitos, o acelerômetro e o giroscópio dele são
 escritos nos registradores do MPU-9250 simulado, e o firmware faz o resto: calibração, filtro
 Madgwick, gestos. Incline para voar, dê um tranco para cima para decolar, deslize para virar.
 Seis aros, um cronômetro.
@@ -361,14 +365,16 @@ shared/         protocol.py, vai nas duas placas
 sim/            simulador
   serve.py            abre para um celular por HTTPS
   phone.js · cockpit.js     celular como luva, modo imersivo
+  glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
   scene.js · attic.js · course.js     drone, sala, aros
   fakehw.py · quad.py · room.py · world.py      hardware falso, quadricóptero, paredes
+pair/ · functions/     apresentam o celular à tela, no Cloudflare
 tests/          testes em CPython e MicroPython
 docs/           roteiro do primeiro voo, este README
 flash.py        copia o firmware para a placa
 flight_report.py     explica os voos gravados
-publish.py      publica o simulador no Cloudflare Pages</code></pre>
+publish.py      publica o simulador no Cloudflare</code></pre>
 
 ---
 

@@ -76,9 +76,16 @@ kbd { font: 12px var(--mono); color: var(--stone); }
 button.held kbd, button:active kbd { color: inherit; }
 :focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
 
-#immerse { display: block; margin-left: auto; min-height: 60px; padding: 10px 20px; background: var(--pine); border-radius: 12px; }
-#immerse b { font-size: 18px; font-weight: 620; }
+.ways { display: grid; gap: 10px; margin-left: auto; }
+.ways button { display: block; min-height: 60px; padding: 10px 20px; border-radius: 12px; }
+.ways b { font-size: 18px; font-weight: 620; }
+#immerse { background: var(--pine); }
 #immerse small { color: #d5dfcf; }
+/* Dark on light, with its margin: many cameras do not read it the other way round. */
+#pairing { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); display: grid; gap: 14px; justify-items: center; }
+#qr { width: min(44vh, 340px); aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--bone); }
+#qr svg { display: block; width: 100%; height: 100%; }
+@media (pointer: coarse) { #pair { display: none; } }
 @media (hover: hover) { #immerse:hover { background: var(--pine-lit); } }
 
 /* ---------------------------------------------------------------- Panel: the signal chain */
@@ -157,7 +164,8 @@ footer a { display: inline-block; padding: 10px 0; color: var(--sage); }
   #message { max-width: 15ch; }
   #race { top: calc(56dvh - 44px); }
   .controls { position: static; flex-wrap: wrap; align-items: stretch; padding: 12px var(--pad); }
-  #immerse { order: -1; width: 100%; margin: 0; min-height: 68px; }
+  .ways { order: -1; width: 100%; margin: 0; }
+  .ways button { min-height: 68px; }
   #pad { flex: 1; width: auto; min-width: 130px; height: auto; min-height: 216px; }
   #pad canvas { position: absolute; inset: 0; }
   .buttons { flex: 1.15; width: auto; align-content: start; }
@@ -174,7 +182,7 @@ footer a { display: inline-block; padding: 10px 0; color: var(--sage); }
 .immersive .stage { height: 100%; overflow: hidden; --edge-x: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); --edge-y: max(14px, env(safe-area-inset-bottom)); }
 .immersive #flight { height: 100%; min-height: 0; }
 .immersive aside, .immersive h1, .immersive #pad, .immersive #left, .immersive #right, .immersive #flick,
-.immersive #immerse, .immersive #language { display: none; }
+.immersive .ways, .immersive #language { display: none; }
 .immersive .cockpit { display: flex; }
 
 .immersive nav { inset: max(12px, env(safe-area-inset-top)) var(--edge-x) auto; }

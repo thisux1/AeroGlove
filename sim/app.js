@@ -2,8 +2,10 @@ import { Cockpit, screenAngle } from './cockpit.js'
 import { clamp, holdButton, Swipe, WRIST_SPEED } from './controls.js'
 import { Course, HOOPS } from './course.js'
 import { loadFirmware } from './firmware.js'
+import { isCode, Link, newCode, phoneAddress } from './link.js'
 import { createPanel, setText, showBattery } from './panel.js'
 import { PhoneImu } from './phone.js'
+import { RemoteHand } from './remote.js'
 import { createFlightView, createHandView } from './scene.js'
 import { createSound } from './sound.js'
 import { browserLanguage, TEXT, translatePage } from './text.js'
@@ -13,6 +15,9 @@ const TICK = 0.01
 const MAX_TILT = 35
 const KEY_TILT = 22
 const HINT_MS = 6000
+const NEWS_MS = 200
+const GONE_MS = 1500 // on the ground, this long without the paired phone ends its turn
+const RELAY_MS = 3000 // a direct way takes less than a second, or never comes
 
 const touch = matchMedia('(pointer: coarse)').matches
 const input = { roll: 0, pitch: 0, yaw: 0, up: false, down: false, action: false, left: false, right: false }
@@ -32,6 +37,9 @@ let flight = null
 let flyingSince = null
 let sensorSilent = false
 let turnedInFlight = false
+let link = null // to a phone that is the glove of this screen
+let relayedSince = null
+let lastNews = { at: 0 }
 
 const t = key => TEXT[language][key]
 const imu = new PhoneImu()
@@ -41,27 +49,35 @@ const panel = createPanel(t)
 const cockpit = new Cockpit({
   imu,
   ready: level,
-  // iPhones cannot lock the rotation, and tilting to steer can set it off. The hand has not
-  // changed its grip, so the flight goes on, and the new way up is levelled after landing.
-  turned: () => {
-    if (state && state.state !== 'idle') turnedInFlight = true
-    else level()
-  },
+  turned,
   left: () => {
+    unpair()
     turnedInFlight = false
     flight?.setMode('free')
     sound.enable(soundOn)
     if (sim) restart()
   },
 })
+const remote = new RemoteHand({ imu, gripped: turned, swiped: pixels => swipe.drag(pixels), instead: restartIfSpent })
+/** Is a phone in the pilot's hand, this one or a paired one? */
+const sensing = () => link ? remote.known : cockpit.sensor === 'live'
 // Until the phone has been held still, there is nothing to feed the glove with.
-const settling = () => cockpit.starting || (cockpit.sensor === 'live' && !imu.ready)
+const settling = () => cockpit.starting || (sensing() && !imu.ready)
+
+/**
+ * iPhones cannot lock the rotation, and tilting to steer can set it off. The hand has not
+ * changed its grip, so the flight goes on, and the new way up is levelled after landing.
+ */
+function turned() {
+  if (state && state.state !== 'idle') turnedInFlight = true
+  else level()
+}
 
 /** Take the current way of holding the phone as neutral, and start over from there. */
 function level() {
   turnedInFlight = false
   flight?.setMode(camera)
-  if (cockpit.sensor === 'live') imu.settle(screenAngle())
+  if (sensing()) imu.settle(link ? remote.screenAngle : screenAngle())
   if (sim) restart()
 }
 
@@ -161,13 +177,67 @@ function setupButtons() {
   $('camera').addEventListener('click', switchCamera)
   $('relevel').addEventListener('click', level)
   $('leave').addEventListener('click', () => cockpit.leave())
-  $('immerse').addEventListener('click', () => {
-    if (store.get('sound') === null) soundOn = true
-    sound.enable(soundOn)
-    showSound()
-    flight?.setMode(camera)
-    cockpit.enter()
+  $('immerse').addEventListener('click', immerse)
+  $('pair').addEventListener('click', pair)
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(phoneAddress(pairingCode()))
+      $('copy').textContent = t('copied')
+    } catch (error) {
+      console.warn(error)
+    }
   })
+}
+
+function immerse() {
+  if (store.get('sound') === null) soundOn = true
+  sound.enable(soundOn)
+  showSound()
+  flight?.setMode(camera)
+  cockpit.enter()
+}
+
+// ---------------------------------------------------------------- A phone as the glove
+
+/** One code for as long as the tab lives, so that the phone finds its way back. */
+function pairingCode() {
+  let code = null
+  try { code = sessionStorage.getItem('aeroglove.pair') } catch { /* private window */ }
+  if (!isCode(code ?? '')) code = newCode()
+  try { sessionStorage.setItem('aeroglove.pair', code) } catch { /* private window */ }
+  return code
+}
+
+async function pair() {
+  const code = pairingCode()
+  link = new Link('screen', code, message => remote.hear(message, performance.now()))
+  immerse()
+  const { renderSVG } = await import('uqr')
+  $('qr').innerHTML = renderSVG(phoneAddress(code), { border: 4, whiteColor: '#ece6d8', blackColor: '#171614' })
+}
+
+function unpair() {
+  link?.close()
+  link = null
+  remote.forget()
+}
+
+/** The phone shows what this screen says, and vibrates when it is told to. */
+function tellPhone(what, action, idle) {
+  const now = performance.now()
+  if (lastNews.what === what && lastNews.action === action && now - lastNews.at < NEWS_MS) return
+  lastNews = { what, action, at: now }
+  link.send({ say: what, action, idle })
+}
+
+function watchPhone(s) {
+  const now = performance.now()
+  if (link.replaced) return cockpit.leave() // this pairing went on in another tab
+  if (remote.known && s.state === 'idle' && imu.silent(now - GONE_MS)) {
+    remote.forget()
+    level()
+  }
+  relayedSince = link.state === 'relay' ? relayedSince ?? now : null
 }
 
 function switchCamera() {
@@ -253,7 +323,7 @@ function readHand(dt) {
   const forward = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
   const turn = swipe.turn(dt) + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
 
-  if (cockpit.sensor === 'live') {
+  if (sensing()) {
     const hand = imu.read(dt, turn)
     if (imu.hasGyro) sim.motion(...hand.imu)
     return [hand.roll, hand.pitch, hand.yaw]
@@ -263,14 +333,16 @@ function readHand(dt) {
 }
 
 function advance(ticks, dt) {
-  const silent = cockpit.sensor === 'live' && imu.silent(performance.now())
+  const silent = sensing() && imu.silent(performance.now())
   if (silent !== sensorSilent) {
     sensorSilent = silent
     applyFaults()
   }
   const was = state
+  const far = link ? remote.buttons(performance.now()) : {}
   state = sim.frame(ticks, ...readHand(dt),
-    input.up || keys.has('KeyR'), input.down || keys.has('KeyF'), input.action || keys.has('Space'))
+    input.up || far.up || keys.has('KeyR'), input.down || far.down || keys.has('KeyF'),
+    input.action || far.action || keys.has('Space'))
   if (state.crashed && !was?.crashed) buzz(120)
   // What a vibration motor on the glove's ALERT_PIN would do.
   if (state.alert && !was?.alert) buzz(state.drone?.braking ? 40 : 100)
@@ -292,15 +364,20 @@ function advance(ticks, dt) {
 }
 
 function buzz(ms) {
-  if (cockpit.on) navigator.vibrate?.(ms)
+  if (link) link.send({ buzz: ms })
+  else if (cockpit.on) navigator.vibrate?.(ms)
 }
 
 // ---------------------------------------------------------------- Readouts
 
 function message(s) {
+  if (link && !remote.known && s.state === 'idle') {
+    return !link.online ? 'connecting' : link.state === 'waiting' ? 'scan' : 'tapPhone'
+  }
+  if (link && settling()) return 'settle'
   if (settling()) return !touch ? 'calibrating' : innerHeight > innerWidth ? 'settlePortrait' : 'settle'
   if (s.crashed) return 'crashed'
-  if (($('unplug').checked || sensorSilent) && s.state !== 'idle') return 'imuLost'
+  if (($('unplug').checked || sensorSilent) && s.state !== 'idle') return link && sensorSilent ? 'phoneLost' : 'imuLost'
   if (!s.ready) return cockpit.on ? 'calibratingPhone' : 'calibrating'
   if (s.link === 'hold') return 'holding'
   if (s.link === 'lost') return s.state === 'idle' ? 'noLink' : 'failsafe'
@@ -309,14 +386,15 @@ function message(s) {
   if (s.drone?.braking) return 'braking'
   if (s.drone?.blind) return 'blind'
   if (s.state === 'flying' && s.drone?.low) return 'batteryLow'
-  if (s.state === 'flying') return cockpit.sensor === 'live' ? 'flyingPhone' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
+  if (s.state === 'flying') return sensing() ? 'flyingPhone' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
   if (s.gloveFlying) return 'outOfSync'
-  if (cockpit.sensor === 'live') return 'takeOffPhone'
+  if (sensing()) return 'takeOffPhone'
   if (cockpit.on) return touch ? 'takeOffTap' : 'takeOffKeys'
   return 'takeOff'
 }
 
 function note() {
+  if (relayedSince !== null && performance.now() - relayedSince > RELAY_MS) return t('relayed')
   if (!cockpit.on || !touch || !cockpit.sensor || cockpit.sensor === 'live') return ''
   return `${t(`sensor_${cockpit.sensor}`)} ${t('dragInstead')}`
 }
@@ -332,7 +410,10 @@ function showStage(s) {
   const known = what.startsWith('flying') && performance.now() - flyingSince > HINT_MS
   document.querySelector('header').classList.toggle('quiet', known)
   document.body.classList.toggle('flying', flying)
-  setText('actionLabel', t(s.crashed ? 'again' : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'))
+  const action = s.crashed ? 'again' : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'
+  setText('actionLabel', t(action))
+  $('pairing').hidden = what !== 'scan'
+  if (link) tellPhone(what, action, s.state === 'idle')
   $('relevel').hidden = s.state !== 'idle'
 
   $('race').hidden = !flying
@@ -387,6 +468,8 @@ async function main() {
       }
     }
     if (state) {
+      if (link) watchPhone(state)
+      else relayedSince = null
       showStage(state)
       sound.update(state.motors)
       if (!cockpit.on) {
@@ -395,7 +478,7 @@ async function main() {
       }
       flight.update(state, dt, {
         lag: state.state === 'idle' ? 0 : owed,
-        handRoll: cockpit.sensor === 'live' ? state.estimate[0] : 0,
+        handRoll: sensing() ? state.estimate[0] : 0,
         next: course.next,
         inset: innerWidth > 900 ? 0.08 : 0,
       })

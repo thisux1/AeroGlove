@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
 import { testBluetooth } from './bluetooth.mjs'
 import './course.mjs'
+import { testLink } from './link.mjs'
 import { flyLap, flyWithPhone } from './phone.mjs'
+import { flyFromAfar, testButtons } from './remote.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -133,6 +135,11 @@ const parts = {
   lap,
   pilot: pilotPage,
   bluetooth: testBluetooth,
+  remote: async () => {
+    testButtons()
+    flyFromAfar((await simulator()).pyimport('browser'))
+  },
+  link: testLink,
 }
 const wanted = process.argv.slice(2)
 const unknown = wanted.filter(name => !(name in parts))

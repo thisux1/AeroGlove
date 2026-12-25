@@ -34,7 +34,11 @@ Fly without the hardware, on a phone or a computer: **<https://aeroglove.pages.d
 runs this repository's own `.py` files, glove and receiver, on MicroPython compiled to
 WebAssembly.
 
-**On a phone, the phone is the glove.** In immersive mode its accelerometer and gyroscope
+**The phone is the glove.** On the computer, *Fly with the phone* shows a code. Scan it, and
+tilting the phone steers the drone on the big screen. Best with both on the same Wi-Fi, where
+they talk directly to each other.
+
+**Or the phone is everything**, in immersive mode. Either way its accelerometer and gyroscope
 are written into the registers of the simulated MPU-9250, and the firmware does the rest:
 calibration, Madgwick filter, gestures. Tilt to fly, jerk it upwards to take off, swipe to
 turn. Six hoops, one stopwatch.
@@ -361,14 +365,16 @@ shared/         protocol.py, goes to both boards
 sim/            simulator
   serve.py            opens it to a phone over HTTPS
   phone.js · cockpit.js     phone as the glove, immersive mode
+  glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
   scene.js · attic.js · course.js     drone, room, hoops
   fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
+pair/ · functions/     introduce the phone to the screen, on Cloudflare
 tests/          CPython and MicroPython tests
 docs/           first flight checklist, Portuguese README
 flash.py        copies the firmware to a board
 flight_report.py     explains recorded flights
-publish.py      puts the simulator on Cloudflare Pages</code></pre>
+publish.py      puts the simulator on Cloudflare</code></pre>
 
 ---
 

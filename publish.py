@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Puts the simulator and the pilot page on Cloudflare Pages:
+Puts the simulator, the pilot page and the pairing of phones on Cloudflare:
 
     python publish.py --build-only    # only fills build/site
     python publish.py
@@ -16,7 +16,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "build" / "site"
-PROJECT = "aeroglove"
 FOLDERS = ("sim", "shared", "controller", "drone")
 SERVED = {".html", ".css", ".js", ".py"}
 NOT_SERVED = {"main.py", "serve.py", "imu_monitor.py", "accel_calibrate.py", "drone_monitor.py"}
@@ -44,15 +43,18 @@ def build():
 def main():
     parser = argparse.ArgumentParser(description="Publish the simulator on Cloudflare Pages.")
     parser.add_argument("--build-only", action="store_true", help="fill build/site and stop")
+    parser.add_argument("--branch", default="main", help="any other name goes to a preview address")
     args = parser.parse_args()
 
     build()
     print(f"{sum(path.is_file() for path in SITE.rglob('*'))} files in {SITE.relative_to(ROOT)}", flush=True)
     if args.build_only:
         return 0
+    wrangler = ["npx", "--yes", "wrangler@4"]
+    # The site is bound to the pairing rooms, so they go first.
+    subprocess.run([*wrangler, "deploy", "--config", "pair/wrangler.jsonc"], cwd=ROOT, check=True)
     # Without --branch, wrangler would send any branch but main to a preview address.
-    return subprocess.call(["npx", "--yes", "wrangler@4", "pages", "deploy", str(SITE),
-                            "--project-name", PROJECT, "--branch", "main"], cwd=ROOT)
+    return subprocess.call([*wrangler, "pages", "deploy", "--branch", args.branch], cwd=ROOT)
 
 
 if __name__ == "__main__":
