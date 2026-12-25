@@ -11,7 +11,7 @@ import time
 import glove_config as cfg
 from gestures import ActionLogic, Debounce, FlickDetector, shape
 from imu_madgwick import MadgwickAHRS
-from protocol import Command
+from protocol import ACTION_NONE, Command
 
 _DEG = 180 / pi
 
@@ -82,23 +82,21 @@ class Glove:
 
     def step(self):
         now = time.ticks_us()
-        gap_us = self._period_us if self._last_us is None else time.ticks_diff(now, self._last_us)
-        self._last_us = now
         self._ticks += 1
         self._housekeeping()
 
         try:
             imu = self.sensor.read_imu()
-            if not (imu[0] or imu[1] or imu[2]):
-                raise OSError("IMU asleep")
         except OSError as e:
-            # Send nothing: the drone's own failsafe is the right reaction to a blind glove.
             self._on_imu_error(e)
+            self._send_button_only()
             return
         self._error_streak = 0
 
         if not self.ready:
+            self._last_us = now
             self._calibrate(imu)
+            self._send_button_only()
             return
 
         ax, ay, az, gx, gy, gz = imu
@@ -106,21 +104,37 @@ class Glove:
         gx -= bx
         gy -= by
         gz -= bz
-        dt = gap_us / 1000000
+        dt = time.ticks_diff(now, self._last_us) / 1000000  # since the last good reading
         if 0 < dt < self.MAX_GAP_S:
             self.fuser.update_imu(gx, gy, gz, ax, ay, az, dt)
         else:
-            # Rotation during the gap was not measured, so gravity is the better guess.
-            dt = self._period_us / 1000000
-            rest_g = self.fuser.rest_g
+            # The rotation during the gap was not measured, so start again from gravity,
+            # and stay silent until the accelerometer is showing it.
+            if not self.fuser.looks_like_gravity(sqrt(ax * ax + ay * ay + az * az)):
+                self._send_button_only()
+                return
             self.fuser.align(ax, ay, az)
-            self.fuser.rest_g = rest_g
+            dt = self._period_us / 1000000
+        self._last_us = now
 
-        self.command = self._read_command(ax, ay, az, gx, gy, gz, dt * 1000)
-        self._since_send_ms += dt * 1000
+        self._send(self._read_command(ax, ay, az, gx, gy, gz, dt * 1000), dt * 1000)
+
+    def _send(self, command, dt_ms):
+        self.command = command
+        self._since_send_ms += dt_ms
         if self._since_send_ms >= self.link.period_ms - 1:
             self._since_send_ms = 0
-            self.link.send(self.command, self.temp_c)
+            self.link.send(command, self.temp_c)
+
+    def _send_button_only(self):
+        """
+        Without a known attitude the glove stays silent, so the drone's failsafe takes
+        over. Landing and the emergency stop are the exception: they must always work.
+        """
+        dt_ms = self._period_us / 1000
+        action = self.logic.update(self._button.update(_pressed(self._action)), False, False, dt_ms)
+        if action != ACTION_NONE:
+            self._send(Command(action=action), dt_ms)
 
     def _read_command(self, ax, ay, az, gx, gy, gz, dt_ms):
         roll, pitch, _ = self.fuser.euler()
@@ -158,6 +172,7 @@ class Glove:
         if not 0.7 < rest_g < 1.3:
             print("gravity reads %.2f g: run accel_calibrate.py" % rest_g)
             return
+        self.fuser.rest_g = rest_g
         self.fuser.align(ax, ay, az)
         roll, pitch, _ = self.fuser.euler()
         roll, pitch = roll * _DEG, pitch * _DEG

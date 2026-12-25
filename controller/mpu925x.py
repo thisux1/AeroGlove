@@ -64,6 +64,9 @@ class MPU925x:
         """Return (ax, ay, az, gx, gy, gz) from one burst, so all axes share a timestamp."""
         self.i2c.readfrom_mem_into(self.addr, _ACCEL_XOUT_H, self._buf)
         ax, ay, az, _, gx, gy, gz = struct.unpack(">hhhhhhh", self._buf)
+        if not (ax or ay or az):
+            # Checked on the raw data: later stages subtract offsets and would hide it.
+            raise OSError("IMU asleep")
         a = self._g_per_lsb
         w = self._rads_per_lsb
         return ax * a, ay * a, az * a, gx * w, gy * w, gz * w

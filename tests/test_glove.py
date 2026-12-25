@@ -111,7 +111,7 @@ class Fusion(unittest.TestCase):
 
     def test_gravity_corrects_a_sensor_that_rests_far_from_1_g(self):
         fuser = fw.imu_madgwick.MadgwickAHRS(0.08)
-        fuser.align(0, 0, 0.72)
+        fuser.rest_g = 0.72
         fuser.q0, fuser.q1 = cos(0.1), sin(0.1)  # 0.2 rad of accumulated gyro error
         for _ in range(1000):
             fuser.update_imu(0, 0, 0, 0, 0, 0.72, 0.01)
@@ -219,6 +219,14 @@ class Pilot(unittest.TestCase):
             world.tick()
             c = world.glove.command
             self.assertEqual((c.rol, c.pit, c.yaw), (0, 0, 0))
+
+    def test_gravity_keeps_correcting_a_sensor_that_rests_at_0_72_g(self):
+        world = World()
+        world.hand.accel_offset = [0, 0, -0.28]
+        world.run(1.5)
+        world.hand.gyro_bias = [radians(1), 0, 0]  # 20 degrees of error without correction
+        world.run(20)
+        self.assertEqual(world.glove.command.rol, 0)
 
     def test_calibration_waits_for_a_still_and_level_hand(self):
         world = World()

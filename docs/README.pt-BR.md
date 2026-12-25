@@ -83,7 +83,8 @@ Se o tranco atrapalhar, use `FLICK_ENABLED = False`.
 
 **Se a luva ficar muda:** depois de 0,2 s os comandos vão para o neutro e o drone paira;
 depois de 1 s ele pousa. Nunca decola de novo sozinho. Uma luva com o sensor quebrado para
-de transmitir de propósito, e acontece o mesmo. Depois de um pouso desses a luva ainda acha
+de transmitir de propósito, e acontece o mesmo; só o botão de ação continua funcionando, para
+pousar ou cortar os motores. Depois de um pouso desses a luva ainda acha
 que está voando: o primeiro toque só confirma o pouso, o segundo decola.
 
 ---
@@ -104,7 +105,9 @@ que está voando: o primeiro toque só confirma o pouso, o segundo decola.
 | GPIO 8 / GPIO 9 | SDA / SCL do GY-91 |
 | GPIO 1 / GPIO 2 / GPIO 3 | Botão de subir / descer / ação, outro lado no GND |
 
-Pinos, rádio e sensibilidade ficam em `controller/glove_config.py`.
+Pinos, rádio e sensibilidade ficam em `controller/glove_config.py`. Os pinos padrão são para
+o ESP32-S3. Num ESP32 clássico escolha outros: nele os GPIO 8 e 9 são da memória flash, e o 1
+e o 3 da porta serial.
 
 **Escolha o rádio pelo seu pyDrone:**
 
@@ -186,8 +189,10 @@ segundo. Essa pose vira o centro.
 2. Ligue a luva com a mão nivelada e parada, até ela mostrar `calibrated`.
 3. Decole com um toque. Os motores giram.
 4. Incline para frente: os motores de trás aceleram. Para a direita: os da esquerda aceleram.
-5. Desligue a luva. Depois de um segundo o drone mostra `failsafe` e começa a pousar.
-6. Decole de novo e segure o botão de ação: os motores param em até um segundo.
+5. Gire o punho no sentido horário: os motores dianteiro direito e traseiro esquerdo, ou o
+   outro par, mudam de velocidade juntos. Com as hélices, o nariz deve girar no sentido horário.
+6. Desligue a luva. Depois de um segundo o drone mostra `failsafe` e começa a pousar.
+7. Decole de novo e segure o botão de ação: os motores param em até um segundo.
 
 Só então coloque as hélices. Comece baixo, em área livre e sem ninguém por perto.
 

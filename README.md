@@ -83,7 +83,8 @@ control. If the flick gets in your way, set `FLICK_ENABLED = False`.
 
 **If the glove goes quiet:** after 0.2 s the sticks go to neutral and the drone hovers;
 after 1 s it lands. It never takes off again by itself. A glove with a broken sensor stops
-transmitting on purpose, so the same thing happens. After such a landing the glove still
+transmitting on purpose, so the same thing happens; only its action button keeps working, to
+land or cut the motors. After such a landing the glove still
 believes it is flying: the first tap only confirms the landing, the second takes off.
 
 ---
@@ -104,7 +105,9 @@ believes it is flying: the first tap only confirms the landing, the second takes
 | GPIO 8 / GPIO 9 | GY-91 SDA / SCL |
 | GPIO 1 / GPIO 2 / GPIO 3 | Up / down / action button, other side to GND |
 
-Pins, link and sensitivity are in `controller/glove_config.py`.
+Pins, link and sensitivity are in `controller/glove_config.py`. The default pins are for the
+ESP32-S3. On a classic ESP32 choose others: there GPIO 8 and 9 belong to the flash memory, and
+1 and 3 to the serial port.
 
 **Pick the radio by your pyDrone:**
 
@@ -187,8 +190,10 @@ second. That pose becomes the centre.
 2. Power the glove with the hand level and still, until it prints `calibrated`.
 3. Take off with a tap. The motors spin.
 4. Tilt forward: the rear motors speed up. Tilt right: the left motors speed up.
-5. Turn the glove off. After one second the drone prints `failsafe` and starts to land.
-6. Take off again and hold the action button: the motors stop within one second.
+5. Turn the wrist clockwise: the front right and rear left motors, or the other pair, change
+   speed together. With the propellers on, the nose must turn clockwise.
+6. Turn the glove off. After one second the drone prints `failsafe` and starts to land.
+7. Take off again and hold the action button: the motors stop within one second.
 
 Only then fit the propellers. Start low, in a clear area, with nobody nearby.
 

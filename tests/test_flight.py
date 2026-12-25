@@ -159,6 +159,61 @@ class Failsafe(FlightCase):
         self.assertEqual((world.receiver.link, world.craft.state), ("ok", "flying"))
         self.assertAlmostEqual(world.glove.sensor.read_imu()[2], 1.0, delta=0.05)
 
+    def test_imu_power_glitch_is_noticed_with_a_calibrated_accelerometer(self):
+        # The calibration offset turns the all-zero reading of a sleeping sensor into a
+        # plausible one, which used to freeze the last tilt on a healthy link.
+        offset = (0.083, 0.050, -0.216)
+        world = World()
+        world.hand.accel_offset = list(offset)
+        world.glove.sensor._offset = offset
+        world.run(2)
+        world.tap(World.ACTION_PIN)
+        world.run(3)
+        world.hand.pitch = 25
+        world.run(1)
+        world.hw.mpu.regs[0x6B] = 0x40
+        world.hand.pitch = 0
+        world.run(1)
+        self.assertGreater(world.glove.imu_errors, 0)
+        self.assertEqual(world.receiver.sticks, (0, 0, 0, 0))
+
+    def test_tilt_from_before_a_sensor_outage_is_forgotten(self):
+        world = self.hovering()
+        world.hand.pitch = 25
+        world.run(1)
+        world.hw.i2c.broken = True
+        world.hand.pitch = 0
+        world.run(0.5)
+        world.hw.i2c.broken = False
+        world.run(0.2)
+        self.assertEqual((world.receiver.link, world.receiver.sticks), ("ok", (0, 0, 0, 0)))
+
+    def test_emergency_stop_works_without_the_sensor(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = self.hovering(link)
+                world.hw.i2c.broken = True
+                world.press(World.ACTION_PIN)
+                world.run(1.3)
+                self.assertEqual(world.craft.calls[-1], "stop")
+                world.press(World.ACTION_PIN, False)
+                world.run(0.5)
+                world.tap(World.ACTION_PIN)  # but a blind glove must not take off
+                world.run(1)
+                self.assertEqual(world.craft.calls.count("take_off"), 1)
+
+    def test_after_an_outage_the_glove_waits_for_a_steady_hand(self):
+        world = self.hovering()
+        world.hw.i2c.broken = True
+        world.run(0.3)
+        world.hw.i2c.broken = False
+        world.hand.accel_offset = [1.5, 0, 0]  # shaking hard: not gravity
+        world.run(0.5)
+        self.assertEqual((world.receiver.link, world.receiver.sticks), ("hold", (0, 0, 0, 0)))
+        world.hand.accel_offset = [0, 0, 0]
+        world.run(0.3)
+        self.assertEqual((world.receiver.link, world.receiver.sticks), ("ok", (0, 0, 0, 0)))
+
     def test_glove_reboot_is_accepted_although_seq_restarts(self):
         world = self.hovering()
         world.glove_on = False

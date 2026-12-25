@@ -16,16 +16,18 @@ class MadgwickAHRS:
 
     def __init__(self, beta=0.1):
         self.beta = beta
+        # Cheap sensors can rest well away from 1 g; the first prototype read 0.79 g.
         self.rest_g = 1.0
         self.q0 = 1.0
         self.q1 = 0.0
         self.q2 = 0.0
         self.q3 = 0.0
 
+    def looks_like_gravity(self, norm):
+        return abs(norm - self.rest_g) < self.ACCEL_GATE * self.rest_g
+
     def align(self, ax, ay, az):
         """Start from the attitude gravity shows, instead of converging for seconds."""
-        # Cheap sensors can rest well away from 1 g; the first prototype read 0.79 g.
-        self.rest_g = sqrt(ax * ax + ay * ay + az * az)
         roll = atan2(ay, az)
         pitch = atan2(-ax, sqrt(ay * ay + az * az))
         cr, sr = cos(roll / 2), sin(roll / 2)
@@ -47,7 +49,7 @@ class MadgwickAHRS:
         qDot3 = 0.5 * (q0 * gz + q1 * gy - q2 * gx)
 
         norm = sqrt(ax * ax + ay * ay + az * az)
-        if abs(norm - self.rest_g) < self.ACCEL_GATE * self.rest_g:
+        if self.looks_like_gravity(norm):
             ax /= norm
             ay /= norm
             az /= norm
