@@ -1,0 +1,11 @@
+{
+  "name": "aeroglove",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/micropython.mjs"
+  },
+  "devDependencies": {
+    "@micropython/micropython-webassembly-pyscript": "1.29.0-6"
+  }
+}

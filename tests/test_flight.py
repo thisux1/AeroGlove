@@ -1,0 +1,242 @@
+import unittest
+
+import context  # noqa: F401
+from world import World
+
+LINKS = ("espnow", "ble")
+
+
+class FlightCase(unittest.TestCase):
+    def hovering(self, link="espnow", **settings):
+        world = World(link, **settings)
+        world.run(2)
+        world.tap(World.ACTION_PIN)
+        world.run(3)
+        self.assertEqual(world.craft.calls, ["take_off"])
+        self.assertAlmostEqual(world.craft.pos[2], 0.8, delta=0.05)
+        return world
+
+
+class Flight(FlightCase):
+    def test_hand_moves_the_drone_the_same_way(self):
+        for link in LINKS:
+            for axis, index, sign in (("pitch", 0, 1), ("roll", 1, -1)):  # world y points left
+                with self.subTest(link=link, axis=axis):
+                    world = self.hovering(link)
+                    setattr(world.hand, axis, 20)
+                    world.run(1.5)
+                    self.assertGreater(sign * world.craft.pos[index], 0.4)
+                    self.assertLess(abs(world.craft.pos[1 - index]), 0.05)
+
+    def test_wrist_turns_the_drone(self):
+        world = self.hovering()
+        world.hand.yaw = -60
+        world.run(1.5)
+        self.assertGreater(world.heading, 15)
+
+    def test_buttons_change_height(self):
+        world = self.hovering()
+        world.press(World.UP_PIN)
+        world.run(1)
+        world.press(World.UP_PIN, False)
+        world.run(1)
+        high = world.craft.pos[2]
+        self.assertGreater(high, 1.1)
+        world.press(World.DOWN_PIN)
+        world.run(0.5)
+        self.assertLess(world.craft.pos[2], high - 0.15)
+
+    def test_flick_takes_off_and_lands(self):
+        world = World()
+        world.run(3)
+        world.hand.flick()
+        world.run(3)
+        self.assertEqual(world.craft.state, "flying")
+        world.hand.flick()
+        world.run(4)
+        self.assertEqual((world.craft.state, world.craft.calls), ("idle", ["take_off", "landing"]))
+        self.assertFalse(world.craft.crashed)
+
+    def test_flick_needs_a_level_hand_and_can_be_disabled(self):
+        world = World()
+        world.run(3)
+        world.hand.roll = 40
+        world.run(1)
+        world.hand.flick()
+        world.run(1)
+        self.assertEqual(world.craft.calls, [])
+        world = World(FLICK_ENABLED=False)
+        world.run(3)
+        world.hand.flick()
+        world.run(1)
+        self.assertEqual(world.craft.calls, [])
+
+    def test_steering_hard_is_not_a_flick(self):
+        world = self.hovering()
+        for i in range(20):
+            world.hand.roll = 30 if i % 2 else -30
+            world.hand.pitch = 25 if i % 3 else -25
+            world.run(0.3)
+        self.assertEqual(world.craft.calls, ["take_off"])
+
+    def test_emergency_stop(self):
+        world = self.hovering()
+        world.press(World.ACTION_PIN)
+        world.run(1.3)
+        self.assertEqual(world.craft.calls[-1], "stop")
+        self.assertEqual(world.craft.state, "idle")
+
+
+class Failsafe(FlightCase):
+    def test_link_loss_hovers_then_lands(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = self.hovering(link)
+                world.hand.pitch = 25
+                world.run(1)
+                world.cut_link()
+                world.run(0.4)
+                self.assertEqual(world.receiver.link, "hold")
+                self.assertEqual(world.receiver.sticks, (0, 0, 0, 0))
+                self.assertEqual(world.craft.state, "flying")
+                world.run(0.8)
+                self.assertEqual(world.craft.state, "landing")
+                world.run(4)
+                self.assertEqual(world.craft.state, "idle")
+                self.assertFalse(world.craft.crashed)
+
+    def test_a_long_stall_goes_straight_to_landing_with_neutral_sticks(self):
+        world = self.hovering()
+        world.hand.pitch = 25
+        world.run(0.5)
+        self.assertGreater(world.receiver.sticks[1], 40)
+        world.hw.clock.advance(1500000)
+        world.receiver.step(None)
+        self.assertEqual((world.receiver.link, world.receiver.sticks), ("lost", (0, 0, 0, 0)))
+        self.assertEqual(world.craft.state, "landing")
+
+    def test_no_take_off_by_itself_when_the_link_returns(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = self.hovering(link)
+                world.cut_link()
+                world.run(6)
+                world.cut_link(False)
+                world.run(4)
+                self.assertEqual(world.receiver.link, "ok")
+                self.assertEqual(world.craft.calls, ["take_off", "landing"])
+                self.assertEqual(world.craft.pos[2], 0)
+
+    def test_short_dropout_keeps_flying(self):
+        world = self.hovering()
+        world.cut_link()
+        world.run(0.5)
+        world.cut_link(False)
+        world.hand.roll = 20
+        world.run(1)
+        self.assertEqual((world.receiver.link, world.craft.state), ("ok", "flying"))
+        self.assertGreater(world.receiver.sticks[0], 40)
+
+    def test_heavy_packet_loss_is_flyable(self):
+        world = World()
+        world.air.loss = 0.5
+        world.run(2)
+        world.tap(World.ACTION_PIN)
+        world.run(10)
+        self.assertEqual((world.craft.state, world.craft.calls), ("flying", ["take_off"]))
+
+    def test_dead_imu_makes_the_drone_land(self):
+        world = self.hovering()
+        world.hw.i2c.broken = True
+        world.run(6)
+        self.assertEqual((world.craft.state, world.craft.crashed), ("idle", False))
+
+    def test_imu_power_glitch_recovers(self):
+        world = self.hovering()
+        world.hw.mpu.regs[0x6B] = 0x40  # brown-out: asleep, default ranges, all zeros
+        world.hw.mpu.regs[0x1C] = 0
+        world.run(1)
+        self.assertEqual((world.receiver.link, world.craft.state), ("ok", "flying"))
+        self.assertAlmostEqual(world.glove.sensor.read_imu()[2], 1.0, delta=0.05)
+
+    def test_glove_reboot_is_accepted_although_seq_restarts(self):
+        world = self.hovering()
+        world.glove_on = False
+        world.run(6)
+        world.glove = world.fw.glove.build()
+        world.air.radios[-1].mac = world._rx._glove  # same board, same MAC
+        world.glove_on = True
+        world.run(3)
+        self.assertEqual(world.receiver.link, "ok")
+
+    def test_replayed_and_foreign_packets(self):
+        world = self.hovering()
+        accepted, radio = world.receiver.accepted, world.air.radios[0]
+        for packet in (b"abc", bytes(14), world.air.last_packet):  # the old receiver died on b"abc"
+            radio._receive(world.air.radios[1].mac, packet)
+            world.receiver.step(world._rx.recv(0))
+        self.assertEqual((world.receiver.accepted, world.receiver.rejected), (accepted, 1))
+
+    def test_second_glove_is_ignored(self):
+        world = self.hovering()
+        frame = world.fw.protocol.pack_frame(
+            bytearray(14), 9999, world.fw.protocol.Command(action=world.fw.protocol.ACTION_STOP))
+        world.air.radios[0]._receive(b"\x02other", bytes(frame))
+        world.run(0.5)
+        self.assertEqual(world.craft.state, "flying")
+
+
+class DroneMain(unittest.TestCase):
+    """drone/main.py as it runs on the board: the loop itself must not block."""
+
+    def run_main(self, world, seconds, crash=False):
+        class Stop(Exception):
+            pass
+
+        start, advance = world.seconds, world.hw.clock.on_advance
+
+        def on_advance(us):
+            advance(us)
+            if world.seconds - start > seconds:
+                world.hw.clock.on_advance = advance
+                raise Stop
+
+        world.hw.clock.on_advance = on_advance
+        world.fw.receiver.build = lambda: (world.receiver, world._rx)
+        with self.assertRaises(Stop):
+            world.fw.receiver.main()
+
+    def test_failsafe_fires_during_total_silence(self):
+        # The old loop sat in recv() for 300 s and never reached its failsafe check.
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = World(link)
+                world.run(2)
+                world.tap(World.ACTION_PIN)
+                world.run(3)
+                self.run_main(world, 1.2)
+                self.assertEqual(world.receiver.link, "lost")
+                self.assertIn("landing", world.craft.calls)
+
+    def test_program_crash_lands_the_drone(self):
+        world = World()
+        world.run(2)
+        world.tap(World.ACTION_PIN)
+        world.run(3)
+        self.run_main(world, 0.05)  # Stop stands for any exception
+        self.assertEqual(world.craft.calls, ["take_off", "landing"])
+        self.assertEqual(world.receiver.sticks, (0, 0, 0, 0))
+
+    def test_old_firmware_gets_a_useful_message(self):
+        import sys
+        world = World()
+        saved, sys.modules["espnow"] = sys.modules["espnow"], None
+        try:
+            with self.assertRaisesRegex(RuntimeError, "LINK = 'ble'"):
+                world.fw.receiver.make_link()
+        finally:
+            sys.modules["espnow"] = saved
+
+
+if __name__ == "__main__":
+    unittest.main()

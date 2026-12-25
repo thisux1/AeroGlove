@@ -1,0 +1,11 @@
+line-length = 120
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = [
+    "E402", # tests and sim/fly.py extend sys.path before importing the firmware
+    "B904", # `raise ... from` saves nothing on MicroPython and costs flash
+    "B905", # MicroPython has no zip(strict=)
+    "I001", # import order follows the hardware/logic split of each file
+]
