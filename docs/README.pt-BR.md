@@ -27,7 +27,7 @@ lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroP
 ### ❯ simulador
 
 <div align="center">
-  <img src="./simulator.webp?v=2" alt="Modo imersivo: um drone pequeno passa por aros num sótão, pilotado pela inclinação de um celular" width="100%"/>
+  <img src="./simulator.webp?v=3" alt="Modo imersivo: um drone pequeno passa por aros num sótão, pilotado pela inclinação de um celular" width="100%"/>
 </div>
 
 Voe sem o hardware, no celular ou no computador: **<https://aeroglove.pages.dev>**. A página
@@ -65,7 +65,7 @@ No computador, `python -m http.server` basta: abra <http://localhost:8000/sim/>.
 | `C` | Câmera atrás ou a bordo, no modo imersivo |
 
 <div align="center">
-  <img src="./simulator-panel.webp?v=2" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
+  <img src="./simulator-panel.webp?v=3" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
 </div>
 
 O painel lateral segue o sinal: mão, rádio, drone. Quebre onde quiser: desconecte o sensor,

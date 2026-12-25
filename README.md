@@ -27,7 +27,7 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
 ### ❯ simulator
 
 <div align="center">
-  <img src="./docs/simulator.webp?v=2" alt="Immersive mode: a small drone flies through hoops in an attic, steered by tilting a phone" width="100%"/>
+  <img src="./docs/simulator.webp?v=3" alt="Immersive mode: a small drone flies through hoops in an attic, steered by tilting a phone" width="100%"/>
 </div>
 
 Fly without the hardware, on a phone or a computer: **<https://aeroglove.pages.dev>**. The page
@@ -65,7 +65,7 @@ On the computer, `python -m http.server` is enough: open <http://localhost:8000/
 | `C` | Camera behind or on board, in immersive mode |
 
 <div align="center">
-  <img src="./docs/simulator-panel.webp?v=2" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
+  <img src="./docs/simulator-panel.webp?v=3" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
 </div>
 
 The side panel follows the signal from hand to radio to drone. Break it anywhere: unplug the
