@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""
+Puts the simulator and the pilot page on Cloudflare Pages:
+
+    python publish.py --build-only    # only fills build/site
+    python publish.py
+
+Needs Node.js, and `npx wrangler login` once. The site is the repository's own files, copied.
+"""
+
+import argparse
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SITE = ROOT / "build" / "site"
+PROJECT = "aeroglove"
+FOLDERS = ("sim", "shared", "controller", "drone")
+SERVED = {".html", ".css", ".js", ".py"}
+NOT_SERVED = {"main.py", "serve.py", "imu_monitor.py", "accel_calibrate.py", "drone_monitor.py"}
+
+REDIRECTS = "/ /sim/ 302\n"
+# No other site may frame a page that flies a real drone.
+HEADERS = """/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+"""
+
+
+def build():
+    shutil.rmtree(SITE, ignore_errors=True)
+    for folder in FOLDERS:
+        (SITE / folder).mkdir(parents=True)
+        for path in sorted((ROOT / folder).iterdir()):
+            if path.suffix in SERVED and path.name not in NOT_SERVED:
+                shutil.copyfile(path, SITE / folder / path.name)
+    (SITE / "_redirects").write_text(REDIRECTS)
+    (SITE / "_headers").write_text(HEADERS)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Publish the simulator on Cloudflare Pages.")
+    parser.add_argument("--build-only", action="store_true", help="fill build/site and stop")
+    args = parser.parse_args()
+
+    build()
+    print(f"{sum(path.is_file() for path in SITE.rglob('*'))} files in {SITE.relative_to(ROOT)}", flush=True)
+    if args.build_only:
+        return 0
+    # Without --branch, wrangler would send any branch but main to a preview address.
+    return subprocess.call(["npx", "--yes", "wrangler@4", "pages", "deploy", str(SITE),
+                            "--project-name", PROJECT, "--branch", "main"], cwd=ROOT)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
