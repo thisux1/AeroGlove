@@ -25,6 +25,7 @@ export class Room extends DurableObject {
   }
 
   webSocketMessage(socket, message) {
+    if (socket.readyState !== WebSocket.OPEN) return // replaced, and still talking
     const second = Math.floor(Date.now() / 1000)
     if (second !== this._second) {
       this._second = second
@@ -36,6 +37,7 @@ export class Room extends DurableObject {
   }
 
   webSocketClose(socket) {
+    socket.close()
     const role = this._role(socket)
     if (this._open(role).length) return // replaced, not gone
     for (const peer of this._open(other(role))) peer.send('{"peer":false}')

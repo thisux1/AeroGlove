@@ -16,6 +16,7 @@ const MAX_TILT = 35
 const KEY_TILT = 22
 const HINT_MS = 6000
 const NEWS_MS = 200
+const PHONE_MS = 4000 // it gives a sign of life every second
 const GONE_MS = 1500 // on the ground, this long without the paired phone ends its turn
 const RELAY_MS = 3000 // a direct way takes less than a second, or never comes
 
@@ -39,6 +40,7 @@ let sensorSilent = false
 let turnedInFlight = false
 let link = null // to a phone that is the glove of this screen
 let relayedSince = null
+let phoneAt = -Infinity
 let lastNews = { at: 0 }
 
 const t = key => TEXT[language][key]
@@ -210,7 +212,10 @@ function pairingCode() {
 
 async function pair() {
   const code = pairingCode()
-  link = new Link('screen', code, message => remote.hear(message, performance.now()))
+  link = new Link('screen', code, message => {
+    phoneAt = performance.now()
+    if (message.id) remote.hear(message, phoneAt)
+  })
   immerse()
   const { renderSVG } = await import('uqr')
   $('qr').innerHTML = renderSVG(phoneAddress(code), { border: 4, whiteColor: '#ece6d8', blackColor: '#171614' })
@@ -372,7 +377,8 @@ function buzz(ms) {
 
 function message(s) {
   if (link && !remote.known && s.state === 'idle') {
-    return !link.online ? 'connecting' : link.state === 'waiting' ? 'scan' : 'tapPhone'
+    const there = link.state !== 'waiting' && performance.now() - phoneAt < PHONE_MS
+    return there ? 'tapPhone' : link.online ? 'scan' : 'connecting'
   }
   if (link && settling()) return 'settle'
   if (settling()) return !touch ? 'calibrating' : innerHeight > innerWidth ? 'settlePortrait' : 'settle'

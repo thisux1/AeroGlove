@@ -10,6 +10,7 @@ import { browserLanguage, TEXT, translatePage } from './text.js'
 const $ = id => document.getElementById(id)
 const SCREEN_SILENT_MS = 1500 // it speaks five times per second
 const SHOW_MS = 100
+const ALIVE_MS = 1000
 
 const code = location.hash.slice(1)
 let language = browserLanguage()
@@ -74,3 +75,4 @@ $('language').addEventListener('click', () => {
 addEventListener('hashchange', () => location.reload()) // another code was scanned
 translate()
 setInterval(show, SHOW_MS)
+setInterval(() => link?.send({ alive: true }), ALIVE_MS)
