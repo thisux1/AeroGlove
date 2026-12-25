@@ -30,23 +30,26 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
   <img src="./docs/simulator.webp?v=2" alt="Immersive mode: a small drone flies through hoops in an attic, steered by tilting a phone" width="100%"/>
 </div>
 
-Fly without the hardware. The page runs this repository's own `.py` files, glove and
-receiver, on MicroPython compiled to WebAssembly.
+Fly without the hardware, on a phone or a computer: **<https://aeroglove.pages.dev>**. The page
+runs this repository's own `.py` files, glove and receiver, on MicroPython compiled to
+WebAssembly.
 
 **On a phone, the phone is the glove.** In immersive mode its accelerometer and gyroscope
 are written into the registers of the simulated MPU-9250, and the firmware does the rest:
 calibration, Madgwick filter, gestures. Tilt to fly, jerk it upwards to take off, swipe to
 turn. Six hoops, one stopwatch.
 
+To try your own changes on the phone:
+
 ```bash
 python sim/serve.py            # prints an address and a QR code for the phone
 ```
 
 Browsers only open the motion sensors over HTTPS, so each run makes a self-signed
-certificate and the phone warns about it: go on to the site. Phone and computer have to be on the same Wi-Fi. It needs
-the `openssl` command; the QR code needs `qrencode`.
+certificate and the phone warns about it: go on to the site. Phone and computer have to be on
+the same Wi-Fi. It needs the `openssl` command; the QR code needs `qrencode`.
 
-**On a computer**, `python -m http.server` is enough: open <http://localhost:8000/sim/>.
+On the computer, `python -m http.server` is enough: open <http://localhost:8000/sim/>.
 
 | Keys | |
 | :--- | :--- |
@@ -288,16 +291,15 @@ No glove yet? An Android phone with Chrome flies the real pyDrone over Bluetooth
 the glove firmware on the phone's own sensors.
 
 1. Set `LINK = "ble"` in `drone/drone_config.py` and flash the drone.
-2. `python sim/serve.py`, open the address on the phone, and follow *Fly a real pyDrone with
-   the phone*.
+2. Open <https://aeroglove.pages.dev/sim/pilot> on the phone.
 3. Connect, hold the phone the way you want to fly, tap to take off.
 
 It only takes off with this repository's program on the drone, because the factory one does not
 land when it stops hearing the phone. A call, the lock button, another app or leaving the page
 lands the drone. After the flight the page offers the log for `flight_report.py`.
 
-If Chrome refuses Bluetooth at that address, which has a certificate nobody signed, go through a
-USB cable: `python -m http.server`, `adb reverse tcp:8000 tcp:8000`, and open
+To fly your own copy of the page, use a USB cable, because Chrome may refuse Bluetooth at the
+address of `sim/serve.py`, whose certificate nobody signed: `python -m http.server`, `adb reverse tcp:8000 tcp:8000`, and open
 <http://localhost:8000/sim/pilot.html> on the phone. iPhones have no Bluetooth in the browser.
 
 ---
@@ -365,7 +367,8 @@ sim/            simulator
 tests/          CPython and MicroPython tests
 docs/           first flight checklist, Portuguese README
 flash.py        copies the firmware to a board
-flight_report.py     explains recorded flights</code></pre>
+flight_report.py     explains recorded flights
+publish.py      puts the simulator on Cloudflare Pages</code></pre>
 
 ---
 

@@ -30,23 +30,26 @@ lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroP
   <img src="./simulator.webp?v=2" alt="Modo imersivo: um drone pequeno passa por aros num sótão, pilotado pela inclinação de um celular" width="100%"/>
 </div>
 
-Voe sem o hardware. A página roda os próprios arquivos `.py` deste repositório, luva e
-receptor, em MicroPython compilado para WebAssembly.
+Voe sem o hardware, no celular ou no computador: **<https://aeroglove.pages.dev>**. A página
+roda os próprios arquivos `.py` deste repositório, luva e receptor, em MicroPython compilado
+para WebAssembly.
 
 **No celular, o celular é a luva.** No modo imersivo, o acelerômetro e o giroscópio dele são
 escritos nos registradores do MPU-9250 simulado, e o firmware faz o resto: calibração, filtro
 Madgwick, gestos. Incline para voar, dê um tranco para cima para decolar, deslize para virar.
 Seis aros, um cronômetro.
 
+Para testar as suas mudanças no celular:
+
 ```bash
 python sim/serve.py            # mostra um endereço e um QR code para o celular
 ```
 
 Os navegadores só liberam os sensores de movimento em HTTPS, então cada execução cria um
-certificado próprio e o celular avisa: siga para o site. Celular e computador precisam estar no mesmo
-Wi-Fi. É preciso ter o comando `openssl`; o QR code usa o `qrencode`.
+certificado próprio e o celular avisa: siga para o site. Celular e computador precisam estar
+no mesmo Wi-Fi. É preciso ter o comando `openssl`; o QR code usa o `qrencode`.
 
-**No computador**, `python -m http.server` basta: abra <http://localhost:8000/sim/>.
+No computador, `python -m http.server` basta: abra <http://localhost:8000/sim/>.
 
 | Teclas | |
 | :--- | :--- |
@@ -288,16 +291,15 @@ Ainda sem a luva? Um celular Android com Chrome pilota o pyDrone real por Blueto
 roda o firmware da luva sobre os sensores do próprio celular.
 
 1. Use `LINK = "ble"` em `drone/drone_config.py` e grave o drone.
-2. `python sim/serve.py`, abra o endereço no celular e siga por *Pilotar um pyDrone real com
-   o celular*.
+2. Abra <https://aeroglove.pages.dev/sim/pilot> no celular.
 3. Conecte, segure o celular do jeito que vai pilotar e toque para decolar.
 
 Ele só decola com o programa deste repositório no drone, porque o de fábrica não pousa quando
 deixa de ouvir o celular. Uma ligação, o botão de bloqueio, outro aplicativo ou sair da página
 pousam o drone. Depois do voo a página oferece o registro para o `flight_report.py`.
 
-Se o Chrome recusar o Bluetooth nesse endereço, que usa um certificado sem assinatura, vá pelo
-cabo USB: `python -m http.server`, `adb reverse tcp:8000 tcp:8000`, e abra
+Para voar com a sua própria cópia da página, use um cabo USB, porque o Chrome pode recusar o
+Bluetooth no endereço do `sim/serve.py`, que tem um certificado sem assinatura: `python -m http.server`, `adb reverse tcp:8000 tcp:8000`, e abra
 <http://localhost:8000/sim/pilot.html> no celular. O iPhone não tem Bluetooth no navegador.
 
 ---
@@ -365,7 +367,8 @@ sim/            simulador
 tests/          testes em CPython e MicroPython
 docs/           roteiro do primeiro voo, este README
 flash.py        copia o firmware para a placa
-flight_report.py     explica os voos gravados</code></pre>
+flight_report.py     explica os voos gravados
+publish.py      publica o simulador no Cloudflare Pages</code></pre>
 
 ---
 
