@@ -125,6 +125,7 @@ class World:
         self.glove_on = True
         self.receiver, self._rx = self.fw.receiver.build()
         self.craft = self.receiver.craft
+        self.air.drone_radio = self.air.radios[0] if self.air.radios else None
         if link == "espnow":
             self.fw.glove_config.DRONE_MAC = self.air.radios[0].mac
         self.glove = self.fw.glove.build()
@@ -141,7 +142,7 @@ class World:
         self.hw.clock.advance(TICK_US)
         if self.glove_on:
             self.glove.step()
-        self.receiver.step(self._rx.recv(0))
+        self.fw.receiver.turn(self.receiver, self._rx, 0)
 
     def run(self, seconds):
         for _ in range(round(seconds * 1000000 / TICK_US)):

@@ -148,7 +148,9 @@ class Air:
         self.loss = 0.0
         self.cut = False
         self.radios = []
-        self.last_packet = b""
+        self.last_packet = b""  # from the glove
+        self.last_report = b""  # from the drone
+        self.drone_radio = None
         self.sent = 0
         self.lost = 0
 
@@ -180,13 +182,18 @@ class Air:
             def add_peer(self, mac):
                 if len(mac) != 6:
                     raise ValueError("ESPNow: bytes or bytearray wrong length")
+                if mac in self._peers:
+                    raise OSError(-12395, "ESP_ERR_ESPNOW_EXIST")
                 self._peers.append(mac)
 
             def send(self, mac, msg, sync=True):
                 if mac not in self._peers:
                     raise OSError(-12393, "ESP_ERR_ESPNOW_NOT_FOUND")
                 msg = bytes(msg)
-                air.last_packet = msg
+                if self is air.drone_radio:
+                    air.last_report = msg
+                else:
+                    air.last_packet = msg
                 targets = [r for r in air.radios if r is not self and (mac == air.BROADCAST or r.mac == mac)]
                 ok = air.delivers() and bool(targets)
                 if ok:
@@ -287,6 +294,13 @@ class Air:
 
             def gatts_read(self, handle):
                 return self._value
+
+            def gatts_notify(self, conn, handle, data):
+                if not state.connected:
+                    raise OSError(107)  # ENOTCONN
+                air.last_report = bytes(data)[:20]  # what fits without negotiating a larger MTU
+                if air.delivers():
+                    state.central._events.append((18, (conn, handle, memoryview(air.last_report))))
 
             # Central side
             def gap_scan(self, duration_ms, interval_us=0, window_us=0):

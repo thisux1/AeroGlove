@@ -36,11 +36,12 @@ def adv_payload(name):
 class BleRx:
     def __init__(self, name):
         self._packet = None
+        self._conn = None
         self._payload = adv_payload(name)
         self._ble = bluetooth.BLE()
         self._ble.active(True)
         self._ble.irq(self._irq)
-        ((_, self._rx),) = self._ble.gatts_register_services((_SERVICE,))
+        ((self._tx, self._rx),) = self._ble.gatts_register_services((_SERVICE,))
         self._advertise()
 
     def _advertise(self):
@@ -51,8 +52,10 @@ class BleRx:
             if data[1] == self._rx:
                 self._packet = self._ble.gatts_read(self._rx)
         elif event == _IRQ_CENTRAL_CONNECT:
+            self._conn = data[0]
             print("glove connected")
         elif event == _IRQ_CENTRAL_DISCONNECT:
+            self._conn = None
             print("glove disconnected")
             self._advertise()
 
@@ -65,3 +68,12 @@ class BleRx:
             time.sleep_ms(2)
         packet, self._packet = self._packet, None
         return unpack_stock(packet)
+
+    def send(self, telemetry):
+        """Answer the glove, if there is one. Never waits and never fails: flying comes first."""
+        if self._conn is None:
+            return
+        try:
+            self._ble.gatts_notify(self._conn, self._tx, telemetry)
+        except OSError:
+            pass  # out of buffers, or a disconnect whose event has not arrived yet

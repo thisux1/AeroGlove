@@ -3,7 +3,7 @@
 import espnow
 import network
 
-from protocol import unpack_frame
+from protocol import pack_telemetry_frame, unpack_frame
 
 
 class EspNowRx:
@@ -16,6 +16,7 @@ class EspNowRx:
         self._now = espnow.ESPNow()
         self._now.active(True)
         self._glove = glove_mac
+        self._can_answer = False
         print("drone MAC (DRONE_MAC in glove_config.py):", sta.config("mac"))
 
     def recv(self, timeout_ms):
@@ -32,3 +33,15 @@ class EspNowRx:
                     newest = cmd
             mac, msg = self._now.recv(0)
         return newest
+
+    def send(self, telemetry):
+        """Answer the glove, if there is one. Never waits and never fails: flying comes first."""
+        if self._glove is None:
+            return
+        try:
+            if not self._can_answer:
+                self._now.add_peer(self._glove)
+                self._can_answer = True
+            self._now.send(self._glove, pack_telemetry_frame(telemetry), False)
+        except OSError:
+            pass  # transmit buffer full; the next report is on its way

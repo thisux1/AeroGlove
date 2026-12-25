@@ -1,9 +1,11 @@
-"""ESP-NOW transmitter: one 14-byte frame per control tick."""
+"""ESP-NOW: one 14-byte frame per control tick, and the drone's telemetry on the way back."""
 
 import espnow
 import network
 
-from protocol import FRAME_LEN, pack_frame
+from protocol import FRAME_LEN, pack_frame, unpack_telemetry_frame
+
+_BROADCAST = b"\xff" * 6
 
 
 class EspNowTx:
@@ -38,6 +40,16 @@ class EspNowTx:
             delivered = stats[1] - stats[2]  # responses minus failures
             self._linked = delivered > self._delivered
             self._delivered = delivered
+
+    def receive(self):
+        """Newest Telemetry, or None when nothing arrived since the last call."""
+        newest = None
+        mac, msg = self._now.recv(0)
+        while mac is not None:
+            if mac == self._peer or self._peer == _BROADCAST:
+                newest = unpack_telemetry_frame(msg) or newest
+            mac, msg = self._now.recv(0)
+        return newest
 
     def linked(self):
         """True when the drone acknowledged something in the last 250 ms (always, on broadcast)."""

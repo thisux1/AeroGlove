@@ -68,6 +68,7 @@ class ActionLogic:
 
     STOP_HOLD_MS = 1000
     BURST_MS = 300
+    SETTLE_MS = 1000  # for the drone to obey and its answer to come back
 
     def __init__(self):
         self.flying = False
@@ -76,14 +77,26 @@ class ActionLogic:
         self._landed_on_press = False
         self._action = ACTION_NONE
         self._burst_ms = 0
+        self._quiet_ms = self.SETTLE_MS
+
+    def seen_flying(self):
+        """
+        The drone says it is in the air, whatever we believed: a restarted glove must land it
+        with the first tap. The opposite news is ignored on purpose. If it were ever stale, a
+        tap meant to land would turn into a take-off.
+        """
+        if self._quiet_ms >= self.SETTLE_MS and not self._was_pressed:
+            self.flying = True
 
     def _emit(self, action):
         self._action = action
         self._burst_ms = self.BURST_MS
+        self._quiet_ms = 0
         self.flying = action == ACTION_TAKEOFF
 
     def update(self, pressed, flick, level, dt_ms):
         self._burst_ms = max(0, self._burst_ms - dt_ms)
+        self._quiet_ms = min(self.SETTLE_MS, self._quiet_ms + dt_ms)
 
         if pressed:
             if not self._was_pressed:

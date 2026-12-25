@@ -64,6 +64,7 @@ class Glove:
     # Take-off, and the neutral pose itself, need a hand roughly level.
     LEVEL_DEG = 20.0
     MAX_GAP_S = 0.1
+    NEWS_MS = 1500  # older telemetry says nothing about now
 
     def __init__(self, sensor, link, up=None, down=None, action=None, led=None):
         self.sensor = sensor
@@ -83,12 +84,21 @@ class Glove:
         self.pitch_deg = 0.0
         self.command = Command()
         self.temp_c = 0.0
+        self._report = None
+        self._report_ms = 0
         self.imu_errors = 0
         self._error_streak = 0
         self._period_us = 1000000 // cfg.RATE_HZ
         self._last_us = None
         self._since_send_ms = 0
         self._ticks = 0
+
+    @property
+    def drone(self):
+        """The drone's latest Telemetry, or None when it has not been heard lately."""
+        if self._report and time.ticks_diff(time.ticks_ms(), self._report_ms) > self.NEWS_MS:
+            self._report = None
+        return self._report
 
     def step(self):
         now = time.ticks_us()
@@ -205,6 +215,13 @@ class Glove:
                 pass
 
     def _housekeeping(self):
+        if self._ticks % 5 == 0:
+            report = self.link.receive()
+            if report:
+                self._report = report
+                self._report_ms = time.ticks_ms()
+                if report.airborne:
+                    self.logic.seen_flying()
         if self._ticks % cfg.RATE_HZ == 1:
             try:
                 baro = self.sensor.read_baro()

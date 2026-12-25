@@ -9,11 +9,14 @@ goes quiet.
 import time
 
 import drone_config as cfg
-from protocol import ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, seq_is_newer
+from protocol import (
+    ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_AIRBORNE, pack_telemetry, seq_is_newer)
 
 LINK_OK = "ok"
 LINK_HOLD = "hold"
 LINK_LOST = "lost"
+
+REPORT_MS = 200
 
 
 class Receiver:
@@ -27,6 +30,7 @@ class Receiver:
         self._last_ms = None
         self._last_seq = None
         self._last_action = ACTION_NONE
+        self._reported_ms = time.ticks_ms()
 
     def step(self, cmd):
         """Call often, with a decoded Command or with None when nothing arrived."""
@@ -57,6 +61,14 @@ class Receiver:
         elif silence > cfg.HOLD_AFTER_MS and self.link == LINK_OK:
             self.link = LINK_HOLD
             self._control(0, 0, 0, 0)
+
+    def report(self):
+        """Telemetry for the glove when it is due, otherwise None."""
+        now = time.ticks_ms()
+        if time.ticks_diff(now, self._reported_ms) < REPORT_MS:
+            return None
+        self._reported_ms = now
+        return pack_telemetry(self.craft.read_states(), FLAG_AIRBORNE if self.airborne else 0)
 
     def _control(self, rol, pit, yaw, thr):
         self.sticks = (rol, pit, yaw, thr)
@@ -114,13 +126,21 @@ def build():
     return Receiver(craft), make_link()
 
 
+def turn(receiver, link, timeout_ms):
+    """One round of the main loop, waiting up to `timeout_ms` for a packet."""
+    receiver.step(link.recv(timeout_ms))
+    report = receiver.report()
+    if report:
+        link.send(report)
+
+
 def main():
     receiver, link = build()
     print("ready")
     last_report = time.ticks_ms()
     try:
         while True:
-            receiver.step(link.recv(20))
+            turn(receiver, link, 20)
             if time.ticks_diff(time.ticks_ms(), last_report) >= 1000:
                 last_report = time.ticks_ms()
                 print("link", receiver.link, "sticks", receiver.sticks,

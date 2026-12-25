@@ -1,6 +1,6 @@
 """
-BLE transmitter: connects to the drone's Nordic UART service and writes stock
-pyController packets, so it works with drone/ and with the factory pyDrone example.
+BLE: connects to the drone's Nordic UART service, writes stock pyController packets and
+listens to the telemetry, so it works with drone/ and with the factory pyDrone example.
 
 Everything after start() happens in the BLE interrupt, one step per event. The control
 loop never waits for the radio, and a lost connection goes back to scanning by itself.
@@ -9,7 +9,7 @@ loop never waits for the radio, and a lost connection goes back to scanning by i
 import bluetooth
 import time
 
-from protocol import pack_stock
+from protocol import pack_stock, unpack_telemetry
 
 _IRQ_SCAN_RESULT = 5
 _IRQ_SCAN_DONE = 6
@@ -19,6 +19,7 @@ _IRQ_GATTC_SERVICE_RESULT = 9
 _IRQ_GATTC_SERVICE_DONE = 10
 _IRQ_GATTC_CHARACTERISTIC_RESULT = 11
 _IRQ_GATTC_CHARACTERISTIC_DONE = 12
+_IRQ_GATTC_NOTIFY = 18
 
 _NUS = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 _NUS_RX = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
@@ -45,6 +46,7 @@ class BleTx:
 
     def __init__(self, name):
         self._name = name
+        self._report = None
         self._ble = bluetooth.BLE()
         self._ble.active(True)
         self._ble.irq(self._irq)
@@ -91,6 +93,9 @@ class BleTx:
         elif event == _IRQ_GATTC_CHARACTERISTIC_DONE:
             if self._rx is not None:
                 print("BLE connected to", self._name)
+        elif event == _IRQ_GATTC_NOTIFY:
+            # MicroPython notifies without waiting for a subscription, so there is none here.
+            self._report = bytes(data[2])  # only valid inside the IRQ
 
     def send(self, cmd, temp_c):
         if not self.linked():
@@ -100,6 +105,11 @@ class BleTx:
             self._ble.gattc_write(self._conn, self._rx, pack_stock(cmd))
         except OSError:
             pass  # disconnects arrive as an event; a full buffer clears by itself
+
+    def receive(self):
+        """Newest Telemetry, or None when nothing arrived since the last call."""
+        report, self._report = self._report, None
+        return unpack_telemetry(report)
 
     def _recover(self):
         """Restart a handshake that stopped half-way, for example without the UART service."""
