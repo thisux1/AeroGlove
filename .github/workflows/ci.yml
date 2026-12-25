@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: pip install ruff==0.17.8 mpy-cross==1.18
+      - run: ruff check .
+      - name: Tests on CPython
+        run: python -m unittest discover -s tests -b
+      - name: Boot and flight on MicroPython
+        run: |
+          npm ci
+          npm test
+      - name: Syntax accepted by the pyDrone v1.0 firmware (MicroPython 1.18)
+        run: |
+          for file in shared/*.py controller/*.py drone/*.py; do
+            python -m mpy_cross -o /dev/null "$file"
+          done

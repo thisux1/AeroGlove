@@ -1,216 +1,251 @@
 <div align="center">
-  <a href="#root"><img src="./docs/banner.svg?v=2" alt="AeroGlove" width="100%"/></a>
+  <img src="./docs/banner.svg?v=3" alt="AeroGlove" width="100%"/>
 </div>
 
 > 🇧🇷 [Versão em Português](docs/README.pt-BR.md)
 
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <pre lang="bash"><code>$ aeroglove / briefing
-----------------------------------------------
-• airframe : pyDrone quad-X microdrone
-• input    : hand attitude, glove-mounted IMU
-• sensor   : GY-91 · MPU-9250 9-DOF + BMP280
-• channels : THR / ROLL / PITCH / YAW (µs)
-• shaping  : deadband 0.02 · expo 0.3 · ±30° FS
-• packet   : 14 B binary @ 100 Hz, ESP-NOW</code></pre>
-    </td>
-    <td width="50%" valign="top">
-      <pre lang="python"><code>class Glove:
-    fusion   = MadgwickAHRS(beta=0.08)  # 100 Hz
-    link     = "esp-now | ble-nus fallback"
-    failsafe = "cut motors > 200 ms silent"
-    mcu      = "esp32-s3 · micropython"
-    tooling  = ["esptool", "mpremote"]</code></pre>
-    </td>
-  </tr>
-</table>
-
-### ❯ badges
+AeroGlove is a glove that flies a small quadcopter. An ESP32-S3 on the back of the hand
+reads an IMU, works out how the hand is tilted and radios flight commands to a
+[pyDrone](https://github.com/01studio-lab/pyDrone). Tilt the hand and the drone goes that
+way; flick it upwards and the drone takes off or lands. Both ends run MicroPython.
 
 <p align="left">
-  <img src="https://img.shields.io/badge/MicroPython-v1.20+-black?style=flat-square&logo=python&logoColor=38BDF8&labelColor=030712" alt="MicroPython" />
-  <img src="https://img.shields.io/badge/ESP--NOW-2.4GHz-black?style=flat-square&logo=espressif&logoColor=E7352C&labelColor=030712" alt="ESP-NOW" />
-  <img src="https://img.shields.io/badge/ESP32--S3-Dual_Core-black?style=flat-square&logo=espressif&logoColor=white&labelColor=030712" alt="ESP32-S3" />
-  <img src="https://img.shields.io/badge/IMU-GY--91_/_MPU9250-black?style=flat-square&logo=sensor&logoColor=38BDF8&labelColor=030712" alt="IMU GY-91" />
-  <img src="https://img.shields.io/badge/AHRS-Madgwick_100Hz-black?style=flat-square&logo=speedtest&logoColor=00F0FF&labelColor=030712" alt="Madgwick AHRS" />
-  <img src="https://img.shields.io/badge/BLE-Nordic_NUS-black?style=flat-square&logo=bluetooth&logoColor=0082FC&labelColor=030712" alt="BLE NUS" />
-  <img src="https://img.shields.io/badge/License-MIT-black?style=flat-square&logo=opensourceinitiative&logoColor=green&labelColor=030712" alt="License MIT" />
+  <img src="https://img.shields.io/badge/MicroPython-1.18_|_1.21+-black?style=flat-square&logo=micropython&logoColor=38BDF8&labelColor=030712" alt="MicroPython 1.18 for BLE, 1.21 or newer for ESP-NOW" />
+  <img src="https://img.shields.io/badge/ESP32--S3-glove-black?style=flat-square&logo=espressif&logoColor=white&labelColor=030712" alt="ESP32-S3" />
+  <img src="https://img.shields.io/badge/IMU-GY--91-black?style=flat-square&labelColor=030712" alt="GY-91 IMU" />
+  <img src="https://img.shields.io/badge/radio-ESP--NOW_|_BLE-black?style=flat-square&logo=bluetooth&logoColor=0082FC&labelColor=030712" alt="ESP-NOW or BLE" />
+  <img src="https://img.shields.io/badge/license-MIT-black?style=flat-square&labelColor=030712" alt="MIT license" />
 </p>
+
+> **Status:** this version of the firmware is tested in simulation and on the MicroPython
+> 1.18 and 1.29 interpreters. It has not flown on real hardware yet. Do the
+> [bench test](#-bench_test) with the propellers off before trusting it.
 
 ---
 
-### ❯ what_is_this
+### ❯ simulator
 
-AeroGlove is a wearable glove controller that flies a quadcopter with bare hand
-gestures. An ESP32-S3 running MicroPython samples a GY-91 IMU (MPU-9250 9-DOF
-plus BMP280 barometer) over I2C at 400 kHz, fuses orientation with Madgwick
-AHRS at 100 Hz (β = 0.08), maps hand attitude to the four RC channels
-(throttle, roll, pitch, yaw) with deadband and exponential shaping, and streams
-14-byte binary packets over ESP-NOW to a receiver on the drone. BLE NUS is
-wired in as a fallback link. If the receiver hears nothing for more than
-200 ms, it cuts the motors.
+<div align="center">
+  <img src="./docs/simulator.webp" alt="The simulator: a hand tilts, the drone follows, the link is cut and the drone lands by itself" width="100%"/>
+</div>
 
-The target airframe is the [pyDrone](https://github.com/01studio-lab/pyDrone)
-quad-X platform from 01Studio.
+Fly without the hardware. The page runs this repository's own `.py` files, glove and
+receiver, on MicroPython compiled to WebAssembly. Only the sensor, the radio and the drone
+are simulated.
+
+```bash
+python -m http.server
+# open http://localhost:8000/sim/
+```
+
+Drag the hand or use `W` `A` `S` `D`. `Space` takes off and lands, `Q` and `E` turn the
+wrist, `R` and `F` change height, `G` flicks. On a phone served over HTTPS, the phone
+itself can be the glove. Then break something: lose packets, cut the link or unplug the
+sensor, and watch the failsafe.
+
+For the terminal, with no browser and no dependencies: `python sim/fly.py`.
+
+The drone's physics and its PID are ours, not 01Studio's. They are good for checking logic
+and directions, not for predicting how a real pyDrone handles.
+
+---
+
+### ❯ gestures
+
+| Hand | Drone |
+| :--- | :--- |
+| Tilt forward, back, left, right | Moves that way. Full speed at 30° |
+| Turn the wrist | Turns while the wrist is turning |
+| Quick flick up, hand level | Takes off, or lands if flying |
+| Action button, tap | Takes off, or lands if flying |
+| Action button, hold 1 s | **Cuts the motors at once** |
+| Up / down buttons | Climbs / descends while held |
+
+The buttons are optional, but without them there is no emergency stop and no height
+control. If the flick gets in your way, set `FLICK_ENABLED = False`.
 
 ---
 
 ### ❯ signal_chain
 
 <div align="center">
-  <img src="./docs/architecture.svg?v=2" alt="AeroGlove signal chain" width="100%"/>
+  <img src="./docs/architecture.svg?v=3" alt="Sensor, Madgwick filter, radio, receiver, pyDrone" width="100%"/>
 </div>
 
-From knuckle to propeller, one loop iteration:
+1. **Read.** One 14-byte I2C burst per tick gives acceleration and rotation rate.
+2. **Fuse.** A Madgwick filter (β = 0.08) turns them into roll and pitch, 100 times per
+   second. Samples taken while the hand is accelerating are not used as gravity.
+3. **Shape.** A deadband hides tremor and an expo curve softens the centre. Yaw is the
+   rotation rate around the vertical, so it cannot drift.
+4. **Send.** ESP-NOW at 100 Hz or BLE at 20 Hz.
+5. **Fly.** The receiver checks each packet and calls `drone.DRONE.control()`. The
+   attitude and height PID loops run inside the pyDrone firmware.
 
-1. **Sample:** raw acceleration, angular rate and barometric pressure read off
-   the GY-91 over I2C at 400 kHz.
-2. **Fuse:** `MadgwickAHRS` integrates quaternions at 100 Hz with β = 0.08,
-   cancelling gyro drift and producing roll, pitch and yaw angles.
-3. **Map:** forward/back tilt drives pitch, lateral tilt drives roll, wrist
-   rotation drives yaw. A 0.02 deadband kills jitter around neutral and an
-   expo curve (0.3) softens the center stick feel; full scale is about ±30°.
-4. **Transmit:** channels are packed into a fixed 14-byte frame (sequence,
-   four u16 channel values, temperature, reserved) and sent over ESP-NOW every
-   10 ms. Sub-10 ms air latency; BLE NUS client available as fallback.
-5. **Fail safe:** the onboard receiver feeds the quad mixer and runs a
-   watchdog: more than 200 ms without a packet and the motors shut down.
+**If the glove goes quiet:** after 0.2 s the sticks go to neutral and the drone hovers;
+after 1 s it lands. It never takes off again by itself. A glove with a broken sensor stops
+transmitting on purpose, so the same thing happens. After such a landing the glove still
+believes it is flying: the first tap only confirms the landing, the second takes off.
 
 ---
 
 ### ❯ hardware
 
-| Component | Recommended spec | Role |
-| :--- | :--- | :--- |
-| MCU | ESP32-S3 dual-core (or standard ESP32) | Glove and drone compute |
-| IMU | GY-91 module (MPU-9250 + BMP280) | Gyro, accel, magnetometer, barometer |
-| Glove power | 3.7 V LiPo (500-1200 mAh) | Untethered supply |
-| Charger | TP4056 module with protection | USB-C / micro-USB charging |
-| Wearable frame | Sports/textile glove + 3D-printed case | Mounts electronics on the hand |
-| Airframe | Quad-X microdrone | Flight platform ([pyDrone 01Studio](https://github.com/01studio-lab/pyDrone)) |
+| Part | Used for |
+| :--- | :--- |
+| ESP32-S3 board (or ESP32) | Glove computer |
+| GY-91 module (MPU-9250 or MPU-6500, plus BMP280) | Motion sensor |
+| 3 push buttons, optional | Action, up, down |
+| 3.7 V LiPo and a TP4056 charger with protection | Glove power |
+| [pyDrone](https://github.com/01studio-lab/pyDrone) | Aircraft |
+
+| Glove pin | Connects to |
+| :--- | :--- |
+| 3.3 V, GND | GY-91 VCC, GND |
+| GPIO 8 / GPIO 9 | GY-91 SDA / SCL |
+| GPIO 1 / GPIO 2 / GPIO 3 | Up / down / action button, other side to GND |
+
+Pins, link and sensitivity are in `controller/glove_config.py`.
+
+**Pick the radio by your pyDrone:**
+
+| pyDrone firmware | ESP-NOW | BLE |
+| :--- | :---: | :---: |
+| v1.0 (MicroPython 1.18) | no | yes |
+| v1.1 (2026) | yes | yes |
+
+Set the same `LINK` in `controller/glove_config.py` and `drone/drone_config.py`. The glove
+itself needs MicroPython 1.21 or newer for ESP-NOW.
 
 ---
 
-### ❯ pinout
+### ❯ flash
 
-Wire the GY-91 to the ESP32's I2C bus:
-
-```
-  GY-91 module                ESP32 / ESP32-S3
- ┌──────────────┐            ┌──────────────────┐
- │     VCC      │───────────▶│  3.3V            │
- │     GND      │───────────▶│  GND             │
- │     SDA      │───────────▶│  GPIO 8  (I2C)   │
- │     SCL      │───────────▶│  GPIO 9  (I2C)   │
- └──────────────┘            └──────────────────┘
+```bash
+pip install esptool mpremote
 ```
 
-> Check your board's pinout and confirm the bus is 3.3 V before powering up.
+**1. MicroPython on the glove**, with the image for your board from
+[micropython.org](https://micropython.org/download/). For an ESP32-S3:
+
+```bash
+esptool --chip esp32s3 erase-flash
+esptool --chip esp32s3 write-flash 0 <firmware.bin>
+```
+
+Do not do this to the pyDrone: a standard MicroPython image does not have its flight
+controller.
+
+**2. The glove**
+
+```bash
+python flash.py glove            # add --port COM3 or --port /dev/ttyUSB0 if needed
+```
+
+**3. The drone.** This replaces the factory `main.py`, so keep a copy:
+
+```bash
+mpremote fs cp :main.py factory_main.py
+python flash.py drone
+```
+
+With `LINK = "ble"` the glove also flies a pyDrone that still runs the factory Bluetooth
+example. That example has **no failsafe**: nothing in it reacts to a lost link.
+
+**4. Pair, for ESP-NOW.** The drone prints its MAC address on boot. Copy it to `DRONE_MAC`
+in `controller/glove_config.py` and flash the glove again.
 
 ---
 
-### ❯ flash_and_fly
+### ❯ calibrate
 
-**1. Burn MicroPython onto the ESP32**
-
-```bash
-pip install esptool
-
-# wipe flash
-esptool.py --chip esp32s3 --port COM3 erase_flash
-
-# write the MicroPython binary
-esptool.py --chip esp32s3 --port COM3 write_flash -z 0x0 <firmware.bin>
-```
-
-Use your serial port (`COM3` on Windows, `/dev/ttyUSB0` on Linux).
-
-**2. Push the firmware with mpremote**
+**Orientation, once.** With the glove already flashed, run the monitor and move the hand:
 
 ```bash
-pip install mpremote
-mpremote list
-
-# transmitter files (glove)
-mpremote connect COM3 fs cp controller/espnow_tx.py :main.py
-mpremote connect COM3 fs cp controller/imu_madgwick.py :imu_madgwick.py
-mpremote connect COM3 fs cp controller/gy91.py :gy91.py
-mpremote connect COM3 fs cp controller/mpu925x.py :mpu925x.py
-mpremote connect COM3 fs cp controller/bmp280_min.py :bmp280_min.py
-mpremote connect COM3 fs cp controller/ble_nus_client.py :ble_nus_client.py
-
-mpremote connect COM3 run "import machine; machine.reset()"
+mpremote run controller/imu_monitor.py
 ```
 
-**3. Calibrate the IMU neutral pose**
+Forward must give positive pitch, right must give positive roll, and a clockwise wrist
+positive yaw. If not, change `MOUNT` in `controller/glove_config.py`.
 
-1. Rest the glove on a flat surface, hand open in a neutral pose.
-2. Power the board (or run the calibration script).
-3. Keep the hand still for 10-15 s so the Madgwick filter converges on the
-   gravity vector (1.0 g on Z).
-
-**4. Sanity-check over REPL**
+**Accelerometer, once per sensor.** Cheap modules can be off by 0.2 g. This walks through
+the six faces of the module and saves `accel_cal.json` on the board:
 
 ```bash
-mpremote connect COM3 repl
+mpremote run controller/accel_calibrate.py
 ```
 
-```python
-from machine import Pin, I2C
-from gy91 import GY91
-
-i2c = I2C(0, sda=Pin(8), scl=Pin(9), freq=400000)
-sensor = GY91(i2c)
-
-print("IMU:", sensor.read_imu())   # ax, ay, az, gx, gy, gz
-print("Baro:", sensor.read_baro()) # °C, Pa
-```
+**Neutral pose, automatic.** At every power-up, hold the hand level and still for one
+second. That pose becomes the centre.
 
 ---
 
 ### ❯ bench_test
 
-> **Safety first: run every early test with the propellers off**, or on a
-> protected bench rig.
+> **Propellers off** for all of this.
 
-1. Hardware check: motor screws, power wiring, LiPo charge level.
-2. Pairing: power the glove and the drone; the status LED reports the
-   ESP-NOW/BLE link sync.
-3. Bench test (no props):
-   - Tilt hand forward → rear motors spin up (pitch down / forward).
-   - Tilt hand right → left-side motors compensate (roll right).
-   - Rotate wrist clockwise → diagonal motor pairs respond (yaw CW).
-4. Flight test: with props on, start in an open flat area with short low
-   hops to validate command stability.
+1. Power the drone on a flat surface and wait for `ready` on its serial port.
+2. Power the glove with the hand level and still, until it prints `calibrated`.
+3. Take off with a tap. The motors spin.
+4. Tilt forward: the rear motors speed up. Tilt right: the left motors speed up.
+5. Turn the glove off. After one second the drone prints `failsafe` and starts to land.
+6. Take off again and hold the action button: the motors stop within one second.
+
+Only then fit the propellers. Start low, in a clear area, with nobody nearby.
 
 ---
 
-### ❯ repo_map
+### ❯ protocol
 
-<pre lang="text"><code>controller/                  glove transmitter firmware (AeroGlove)
-  ├── espnow_tx.py           main loop, ESP-NOW sender @ 100 Hz
-  ├── imu_madgwick.py        Madgwick AHRS orientation filter
-  ├── gy91.py                composite driver, GY-91 (9-DOF + baro)
-  ├── mpu925x.py             minimal MPU-9250 / MPU-9255 driver
-  ├── bmp280_min.py          BMP280 barometric altitude driver
-  ├── ble_nus_client.py      BLE Nordic UART fallback client
-  └── test_gy91_madgwick.py  sensor convergence and calibration tests
-drone/                       receiver firmware on the aircraft
-  └── espnow_rx.py           ESP-NOW RX, 4CH decode, 200 ms failsafe
-docs/                        banner.svg · architecture.svg · README.pt-BR.md
-LICENSE                      MIT</code></pre>
+ESP-NOW frame, 14 bytes, big-endian. Positive is right, forward, clockwise and up.
+
+| Bytes | Field |
+| :--- | :--- |
+| 0-1 | Sequence number |
+| 2-9 | Throttle, roll, pitch, yaw: 1000 to 2000, neutral 1500 |
+| 10-11 | Glove temperature, (°C + 40) × 10 |
+| 12 | Version (high 4 bits), action (low 4 bits): 1 take off, 2 land, 3 stop |
+| 13 | XOR checksum |
+
+BLE uses the 8-byte packet of the 01Studio pyController over the Nordic UART service. Both
+are in `shared/protocol.py`.
+
+---
+
+### ❯ development
+
+```bash
+python -m unittest discover -s tests   # drivers, filter, gestures, protocol, whole flights
+npm ci && npm test                     # the same firmware on real MicroPython
+```
+
+The tests fake the hardware at the register level, so the real drivers run, and they use the
+exact file list that `flash.py` copies.
+
+<pre lang="text"><code>controller/     glove firmware
+  glove_config.py     pins, link, sensitivity
+  glove.py            main loop: sensor, commands, radio
+  gestures.py         stick curve, flick, button logic
+  imu_madgwick.py     orientation filter
+  gy91.py · mpu925x.py · bmp280_min.py     sensor drivers
+  espnow_tx.py · ble_nus_client.py         radios
+  imu_monitor.py · accel_calibrate.py      bench tools, run from the computer
+drone/          receiver firmware, runs on the pyDrone
+  drone_config.py     link, failsafe times, take-off height
+  receiver.py         command checks and failsafe
+  espnow_rx.py · ble_nus_server.py         radios
+shared/         protocol.py, goes to both boards
+sim/            simulator: browser page, fake hardware, quadcopter
+tests/          CPython and MicroPython tests
+flash.py        copies the firmware to a board</code></pre>
 
 ---
 
 ### ❯ references
 
-- Base airframe: [pyDrone (01studio-lab)](https://github.com/01studio-lab/pyDrone)
-- Sensor fusion: Madgwick, S. O. (2010), *An efficient orientation filter for
-  inertial and inertial/magnetic sensor arrays*
+- [pyDrone](https://github.com/01studio-lab/pyDrone), 01Studio: aircraft, flight controller
+  and Bluetooth packet format
+- S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
+  inertial/magnetic sensor arrays*
 
----
-
-Built by **Thiago Araújo** ([@thisux1](https://github.com/thisux1)).
-Released under the [MIT License](LICENSE).
+Built by **Thiago Araújo** ([@thisux1](https://github.com/thisux1)), released under the
+[MIT License](LICENSE).

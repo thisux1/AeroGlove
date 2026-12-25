@@ -1,218 +1,250 @@
 <div align="center">
-  <a href="#root"><img src="./banner.svg?v=2" alt="AeroGlove" width="100%"/></a>
+  <img src="./banner.svg?v=3" alt="AeroGlove" width="100%"/>
 </div>
 
 > 🇺🇸 [English version](../README.md)
 
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <pre lang="bash"><code>$ aeroglove / briefing
-----------------------------------------------
-• drone    : pyDrone quad-X microdrone
-• entrada  : atitude da mão, IMU na luva
-• sensor   : GY-91 · MPU-9250 9-DOF + BMP280
-• canais   : THR / ROLL / PITCH / YAW (µs)
-• shaping  : deadband 0.02 · expo 0.3 · ±30° FS
-• pacote   : 14 B binário @ 100 Hz, ESP-NOW</code></pre>
-    </td>
-    <td width="50%" valign="top">
-      <pre lang="python"><code>class Luva:
-    fusao    = MadgwickAHRS(beta=0.08)  # 100 Hz
-    link     = "esp-now | ble-nus fallback"
-    failsafe = "corta motores > 200 ms mudo"
-    mcu      = "esp32-s3 · micropython"
-    tooling  = ["esptool", "mpremote"]</code></pre>
-    </td>
-  </tr>
-</table>
-
-### ❯ badges
+O AeroGlove é uma luva que pilota um quadricóptero pequeno. Um ESP32-S3 nas costas da mão
+lê uma IMU, calcula a inclinação da mão e envia comandos de voo por rádio para um
+[pyDrone](https://github.com/01studio-lab/pyDrone). Incline a mão e o drone vai para aquele
+lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroPython.
 
 <p align="left">
-  <img src="https://img.shields.io/badge/MicroPython-v1.20+-black?style=flat-square&logo=python&logoColor=38BDF8&labelColor=030712" alt="MicroPython" />
-  <img src="https://img.shields.io/badge/ESP--NOW-2.4GHz-black?style=flat-square&logo=espressif&logoColor=E7352C&labelColor=030712" alt="ESP-NOW" />
-  <img src="https://img.shields.io/badge/ESP32--S3-Dual_Core-black?style=flat-square&logo=espressif&logoColor=white&labelColor=030712" alt="ESP32-S3" />
-  <img src="https://img.shields.io/badge/IMU-GY--91_/_MPU9250-black?style=flat-square&logo=sensor&logoColor=38BDF8&labelColor=030712" alt="IMU GY-91" />
-  <img src="https://img.shields.io/badge/AHRS-Madgwick_100Hz-black?style=flat-square&logo=speedtest&logoColor=00F0FF&labelColor=030712" alt="Madgwick AHRS" />
-  <img src="https://img.shields.io/badge/BLE-Nordic_NUS-black?style=flat-square&logo=bluetooth&logoColor=0082FC&labelColor=030712" alt="BLE NUS" />
-  <img src="https://img.shields.io/badge/License-MIT-black?style=flat-square&logo=opensourceinitiative&logoColor=green&labelColor=030712" alt="License MIT" />
+  <img src="https://img.shields.io/badge/MicroPython-1.18_|_1.21+-black?style=flat-square&logo=micropython&logoColor=38BDF8&labelColor=030712" alt="MicroPython 1.18 para BLE, 1.21 ou mais novo para ESP-NOW" />
+  <img src="https://img.shields.io/badge/ESP32--S3-luva-black?style=flat-square&logo=espressif&logoColor=white&labelColor=030712" alt="ESP32-S3" />
+  <img src="https://img.shields.io/badge/IMU-GY--91-black?style=flat-square&labelColor=030712" alt="IMU GY-91" />
+  <img src="https://img.shields.io/badge/rádio-ESP--NOW_|_BLE-black?style=flat-square&logo=bluetooth&logoColor=0082FC&labelColor=030712" alt="ESP-NOW ou BLE" />
+  <img src="https://img.shields.io/badge/licença-MIT-black?style=flat-square&labelColor=030712" alt="Licença MIT" />
 </p>
+
+> **Situação:** esta versão do firmware foi testada em simulação e nos interpretadores
+> MicroPython 1.18 e 1.29. Ela ainda não voou em hardware real. Faça o
+> [teste de bancada](#-teste_de_bancada) sem as hélices antes de confiar nela.
 
 ---
 
-### ❯ o_que_e
+### ❯ simulador
 
-O AeroGlove é uma luva controladora vestível que pilota um quadcóptero com
-gestos da mão. Um ESP32-S3 rodando MicroPython lê uma IMU GY-91 (MPU-9250
-9-DOF com barômetro BMP280) via I2C a 400 kHz, funde a orientação com Madgwick
-AHRS a 100 Hz (β = 0.08), converte a atitude da mão nos quatro canais RC
-(throttle, roll, pitch, yaw) com deadband e curva exponencial, e transmite
-pacotes binários de 14 bytes via ESP-NOW para o receptor no drone. Um link BLE
-NUS serve de fallback. Se o receptor ficar mais de 200 ms sem pacotes, ele
-corta os motores.
+<div align="center">
+  <img src="./simulator.webp" alt="O simulador: a mão inclina, o drone acompanha, o link é cortado e o drone pousa sozinho" width="100%"/>
+</div>
 
-A plataforma de voo alvo é o [pyDrone](https://github.com/01studio-lab/pyDrone)
-quad-X da 01Studio.
+Voe sem o hardware. A página roda os próprios arquivos `.py` deste repositório, luva e
+receptor, em MicroPython compilado para WebAssembly. Só o sensor, o rádio e o drone são
+simulados.
+
+```bash
+python -m http.server
+# abra http://localhost:8000/sim/
+```
+
+Arraste a mão ou use `W` `A` `S` `D`. `Espaço` decola e pousa, `Q` e `E` giram o punho, `R`
+e `F` mudam a altura, `G` dá o tranco. Num celular, com a página servida por HTTPS, o
+próprio aparelho pode ser a luva. Depois quebre alguma coisa: perca pacotes, corte o link
+ou desconecte o sensor, e veja o failsafe agir.
+
+No terminal, sem navegador e sem dependências: `python sim/fly.py`.
+
+A física do drone e o PID dele são nossos, não da 01Studio. Servem para conferir lógica e
+direções, não para prever como um pyDrone real se comporta.
+
+---
+
+### ❯ gestos
+
+| Mão | Drone |
+| :--- | :--- |
+| Inclinar para frente, trás, esquerda, direita | Vai para aquele lado. Velocidade máxima a 30° |
+| Girar o punho | Gira enquanto o punho está girando |
+| Tranco rápido para cima, mão nivelada | Decola, ou pousa se estiver voando |
+| Botão de ação, toque | Decola, ou pousa se estiver voando |
+| Botão de ação, segurar 1 s | **Corta os motores na hora** |
+| Botões de subir e descer | Sobe ou desce enquanto pressionado |
+
+Os botões são opcionais, mas sem eles não há parada de emergência nem controle de altura.
+Se o tranco atrapalhar, use `FLICK_ENABLED = False`.
 
 ---
 
 ### ❯ cadeia_de_sinal
 
 <div align="center">
-  <img src="./architecture.svg?v=2" alt="Cadeia de sinal do AeroGlove" width="100%"/>
+  <img src="./architecture.pt-BR.svg?v=3" alt="Sensor, filtro Madgwick, rádio, receptor, pyDrone" width="100%"/>
 </div>
 
-Da mão à hélice, uma iteração do loop:
+1. **Ler.** Uma leitura I2C de 14 bytes por ciclo traz aceleração e velocidade de rotação.
+2. **Fundir.** Um filtro Madgwick (β = 0,08) transforma isso em roll e pitch, 100 vezes por
+   segundo. Amostras feitas com a mão acelerando não contam como gravidade.
+3. **Moldar.** Uma zona morta esconde o tremor e uma curva expo suaviza o centro. O yaw é a
+   velocidade de giro em torno da vertical, então não acumula deriva.
+4. **Enviar.** ESP-NOW a 100 Hz ou BLE a 20 Hz.
+5. **Voar.** O receptor confere cada pacote e chama `drone.DRONE.control()`. Os PIDs de
+   atitude e altura rodam dentro do firmware do pyDrone.
 
-1. **Amostragem:** leitura de aceleração, velocidade angular e pressão
-   barométrica do GY-91 via I2C a 400 kHz.
-2. **Fusão:** o `MadgwickAHRS` integra quatérnios a 100 Hz com β = 0.08,
-   elimina o drift do giroscópio e produz os ângulos de roll, pitch e yaw.
-3. **Mapeamento:** inclinação frontal/traseira controla o pitch, inclinação
-   lateral controla o roll e a rotação do punho controla o yaw. Deadband de
-   0.02 zera o jitter no centro e a curva expo (0.3) suaviza a resposta;
-   fundo de escala em torno de ±30°.
-4. **Transmissão:** os canais são empacotados em um frame fixo de 14 bytes
-   (sequência, quatro canais u16, temperatura, reservado) e enviados por
-   ESP-NOW a cada 10 ms. Latência de ar abaixo de 10 ms; cliente BLE NUS
-   como fallback.
-5. **Failsafe:** o receptor decodifica os canais para o mixer dos 4 motores
-   e roda um watchdog: mais de 200 ms sem pacote e os motores desligam.
+**Se a luva ficar muda:** depois de 0,2 s os comandos vão para o neutro e o drone paira;
+depois de 1 s ele pousa. Nunca decola de novo sozinho. Uma luva com o sensor quebrado para
+de transmitir de propósito, e acontece o mesmo. Depois de um pouso desses a luva ainda acha
+que está voando: o primeiro toque só confirma o pouso, o segundo decola.
 
 ---
 
 ### ❯ hardware
 
-| Componente | Especificação recomendada | Função |
-| :--- | :--- | :--- |
-| MCU | ESP32-S3 dual-core (ou ESP32 padrão) | Processamento na luva e no drone |
-| IMU | Módulo GY-91 (MPU-9250 + BMP280) | Giroscópio, acelerômetro, magnetômetro, barômetro |
-| Bateria da luva | LiPo 3.7 V (500-1200 mAh) | Alimentação autônoma |
-| Carregador | Módulo TP4056 com proteção | Carga via USB-C / micro-USB |
-| Estrutura vestível | Luva esportiva/têxtil + case impresso em 3D | Fixação da eletrônica na mão |
-| Aeronave | Microdrone quad-X | Plataforma de voo ([pyDrone 01Studio](https://github.com/01studio-lab/pyDrone)) |
+| Peça | Para quê |
+| :--- | :--- |
+| Placa ESP32-S3 (ou ESP32) | Computador da luva |
+| Módulo GY-91 (MPU-9250 ou MPU-6500, mais BMP280) | Sensor de movimento |
+| 3 botões, opcionais | Ação, subir, descer |
+| LiPo de 3,7 V e carregador TP4056 com proteção | Alimentação da luva |
+| [pyDrone](https://github.com/01studio-lab/pyDrone) | Aeronave |
+
+| Pino da luva | Liga em |
+| :--- | :--- |
+| 3,3 V, GND | VCC, GND do GY-91 |
+| GPIO 8 / GPIO 9 | SDA / SCL do GY-91 |
+| GPIO 1 / GPIO 2 / GPIO 3 | Botão de subir / descer / ação, outro lado no GND |
+
+Pinos, rádio e sensibilidade ficam em `controller/glove_config.py`.
+
+**Escolha o rádio pelo seu pyDrone:**
+
+| Firmware do pyDrone | ESP-NOW | BLE |
+| :--- | :---: | :---: |
+| v1.0 (MicroPython 1.18) | não | sim |
+| v1.1 (2026) | sim | sim |
+
+Use o mesmo `LINK` em `controller/glove_config.py` e `drone/drone_config.py`. A luva em si
+precisa de MicroPython 1.21 ou mais novo para usar ESP-NOW.
 
 ---
 
-### ❯ pinagem
+### ❯ gravar
 
-Ligue o GY-91 ao barramento I2C do ESP32:
-
-```
-  Módulo GY-91               ESP32 / ESP32-S3
- ┌──────────────┐            ┌──────────────────┐
- │     VCC      │───────────▶│  3.3V            │
- │     GND      │───────────▶│  GND             │
- │     SDA      │───────────▶│  GPIO 8  (I2C)   │
- │     SCL      │───────────▶│  GPIO 9  (I2C)   │
- └──────────────┘            └──────────────────┘
+```bash
+pip install esptool mpremote
 ```
 
-> Confirme a pinagem da sua placa e o nível de tensão (3.3 V) antes de energizar.
+**1. MicroPython na luva**, com a imagem da sua placa em
+[micropython.org](https://micropython.org/download/). Para um ESP32-S3:
+
+```bash
+esptool --chip esp32s3 erase-flash
+esptool --chip esp32s3 write-flash 0 <firmware.bin>
+```
+
+Não faça isso no pyDrone: uma imagem comum do MicroPython não tem o controlador de voo dele.
+
+**2. A luva**
+
+```bash
+python flash.py glove            # se precisar: --port COM3 ou --port /dev/ttyUSB0
+```
+
+**3. O drone.** Isto substitui o `main.py` de fábrica, então guarde uma cópia:
+
+```bash
+mpremote fs cp :main.py factory_main.py
+python flash.py drone
+```
+
+Com `LINK = "ble"` a luva também pilota um pyDrone que ainda roda o exemplo Bluetooth de
+fábrica. Esse exemplo **não tem failsafe**: nada nele reage à perda do link.
+
+**4. Parear, no ESP-NOW.** O drone mostra o endereço MAC ao ligar. Copie para `DRONE_MAC` em
+`controller/glove_config.py` e grave a luva de novo.
 
 ---
 
-### ❯ gravar_e_voar
+### ❯ calibrar
 
-**1. Gravar o MicroPython no ESP32**
-
-```bash
-pip install esptool
-
-# apagar a flash
-esptool.py --chip esp32s3 --port COM3 erase_flash
-
-# gravar o binário do MicroPython
-esptool.py --chip esp32s3 --port COM3 write_flash -z 0x0 <firmware.bin>
-```
-
-Use a porta serial correta (`COM3` no Windows, `/dev/ttyUSB0` no Linux).
-
-**2. Enviar os arquivos com mpremote**
+**Orientação, uma vez.** Com a luva já gravada, rode o monitor e mova a mão:
 
 ```bash
-pip install mpremote
-mpremote list
-
-# arquivos do transmissor (luva)
-mpremote connect COM3 fs cp controller/espnow_tx.py :main.py
-mpremote connect COM3 fs cp controller/imu_madgwick.py :imu_madgwick.py
-mpremote connect COM3 fs cp controller/gy91.py :gy91.py
-mpremote connect COM3 fs cp controller/mpu925x.py :mpu925x.py
-mpremote connect COM3 fs cp controller/bmp280_min.py :bmp280_min.py
-mpremote connect COM3 fs cp controller/ble_nus_client.py :ble_nus_client.py
-
-mpremote connect COM3 run "import machine; machine.reset()"
+mpremote run controller/imu_monitor.py
 ```
 
-**3. Calibrar a posição neutra da IMU**
+Para frente deve dar pitch positivo, para a direita roll positivo, e o punho no sentido
+horário yaw positivo. Se não der, mude `MOUNT` em `controller/glove_config.py`.
 
-1. Apoie a luva numa superfície plana e estável, com a mão aberta em posição neutra.
-2. Ligue a placa (ou rode o script de calibração).
-3. Mantenha a mão imóvel por 10-15 s para o filtro Madgwick convergir o vetor
-   de gravidade (1.0 g no eixo Z).
-
-**4. Teste rápido no REPL**
+**Acelerômetro, uma vez por sensor.** Módulos baratos chegam a errar 0,2 g. Este roteiro
+passa pelas seis faces do módulo e salva `accel_cal.json` na placa:
 
 ```bash
-mpremote connect COM3 repl
+mpremote run controller/accel_calibrate.py
 ```
 
-```python
-from machine import Pin, I2C
-from gy91 import GY91
-
-i2c = I2C(0, sda=Pin(8), scl=Pin(9), freq=400000)
-sensor = GY91(i2c)
-
-print("IMU:", sensor.read_imu())   # ax, ay, az, gx, gy, gz
-print("Baro:", sensor.read_baro()) # °C, Pa
-```
+**Pose neutra, automática.** Sempre que ligar, deixe a mão nivelada e parada por um
+segundo. Essa pose vira o centro.
 
 ---
 
 ### ❯ teste_de_bancada
 
-> **Aviso de segurança: faça os primeiros testes sempre com as hélices
-> removidas**, ou numa bancada protegida.
+> **Sem as hélices** em todos os passos.
 
-1. Verificação de hardware: aperto dos motores, conexões de alimentação e
-   carga da LiPo.
-2. Pareamento: ligue a luva e o drone; o LED de status indica a
-   sincronização do link ESP-NOW/BLE.
-3. Teste de bancada (sem hélices):
-   - Incline a mão para frente → os motores traseiros aceleram (pitch down / avanço).
-   - Incline a mão para a direita → os motores do lado esquerdo compensam (roll right).
-   - Gire o punho no sentido horário → os pares diagonais respondem (yaw CW).
-4. Teste de voo: com as hélices instaladas, comece em área aberta e plana
-   com pequenos saltos em baixa altitude para validar a estabilidade.
+1. Ligue o drone numa superfície plana e espere `ready` na porta serial dele.
+2. Ligue a luva com a mão nivelada e parada, até ela mostrar `calibrated`.
+3. Decole com um toque. Os motores giram.
+4. Incline para frente: os motores de trás aceleram. Para a direita: os da esquerda aceleram.
+5. Desligue a luva. Depois de um segundo o drone mostra `failsafe` e começa a pousar.
+6. Decole de novo e segure o botão de ação: os motores param em até um segundo.
+
+Só então coloque as hélices. Comece baixo, em área livre e sem ninguém por perto.
 
 ---
 
-### ❯ mapa_do_repo
+### ❯ protocolo
 
-<pre lang="text"><code>controller/                  firmware transmissor da luva (AeroGlove)
-  ├── espnow_tx.py           loop principal, envio ESP-NOW @ 100 Hz
-  ├── imu_madgwick.py        filtro de orientação Madgwick AHRS
-  ├── gy91.py                driver composto do GY-91 (9-DOF + baro)
-  ├── mpu925x.py             driver minimalista MPU-9250 / MPU-9255
-  ├── bmp280_min.py          driver barométrico BMP280
-  ├── ble_nus_client.py      cliente fallback BLE Nordic UART
-  └── test_gy91_madgwick.py  testes de convergência e calibração
-drone/                       firmware receptor na aeronave
-  └── espnow_rx.py           RX ESP-NOW, decode 4CH, failsafe de 200 ms
-docs/                        banner.svg · architecture.svg · README.pt-BR.md</code></pre>
+Quadro ESP-NOW, 14 bytes, big-endian. Positivo é direita, frente, horário e cima.
 
----
+| Bytes | Campo |
+| :--- | :--- |
+| 0-1 | Número de sequência |
+| 2-9 | Throttle, roll, pitch, yaw: 1000 a 2000, neutro 1500 |
+| 10-11 | Temperatura da luva, (°C + 40) × 10 |
+| 12 | Versão (4 bits altos), ação (4 bits baixos): 1 decolar, 2 pousar, 3 cortar |
+| 13 | Checksum XOR |
 
-### ❯ referencias
-
-- Plataforma base: [pyDrone (01studio-lab)](https://github.com/01studio-lab/pyDrone)
-- Fusão sensorial: Madgwick, S. O. (2010), *An efficient orientation filter for
-  inertial and inertial/magnetic sensor arrays*
+O BLE usa o pacote de 8 bytes do pyController da 01Studio sobre o serviço Nordic UART. Os
+dois estão em `shared/protocol.py`.
 
 ---
 
-Desenvolvido por **Thiago Araújo** ([@thisux1](https://github.com/thisux1)).
-Distribuído sob a [Licença MIT](../LICENSE).
+### ❯ desenvolvimento
+
+```bash
+python -m unittest discover -s tests   # drivers, filtro, gestos, protocolo, voos inteiros
+npm ci && npm test                     # o mesmo firmware em MicroPython de verdade
+```
+
+Os testes imitam o hardware no nível dos registradores, então os drivers reais rodam, e
+usam a lista exata de arquivos que o `flash.py` copia.
+
+<pre lang="text"><code>controller/     firmware da luva
+  glove_config.py     pinos, rádio, sensibilidade
+  glove.py            loop principal: sensor, comandos, rádio
+  gestures.py         curva dos comandos, tranco, lógica do botão
+  imu_madgwick.py     filtro de orientação
+  gy91.py · mpu925x.py · bmp280_min.py     drivers dos sensores
+  espnow_tx.py · ble_nus_client.py         rádios
+  imu_monitor.py · accel_calibrate.py      ferramentas de bancada, rodam do computador
+drone/          firmware do receptor, roda no pyDrone
+  drone_config.py     rádio, tempos do failsafe, altura de decolagem
+  receiver.py         validação dos comandos e failsafe
+  espnow_rx.py · ble_nus_server.py         rádios
+shared/         protocol.py, vai nas duas placas
+sim/            simulador: página, hardware falso, quadricóptero
+tests/          testes em CPython e MicroPython
+flash.py        copia o firmware para a placa</code></pre>
+
+---
+
+### ❯ referências
+
+- [pyDrone](https://github.com/01studio-lab/pyDrone), 01Studio: aeronave, controlador de voo
+  e formato do pacote Bluetooth
+- S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
+  inertial/magnetic sensor arrays*
+
+Feito por **Thiago Araújo** ([@thisux1](https://github.com/thisux1)), sob a
+[Licença MIT](../LICENSE).

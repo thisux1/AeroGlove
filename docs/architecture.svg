@@ -105,18 +105,18 @@
   <!-- 2. TOP HEADER DECORATION -->
   <line x1="0" y1="36" x2="1080" y2="36" stroke="rgba(56, 189, 248, 0.12)" stroke-width="1"/>
   <circle cx="25" cy="22" r="3" fill="#00f0ff" class="live-dot" filter="url(#glow-soft)"/>
-  <text x="36" y="25" class="font-tech title-strip">ARQUITETURA DE CONTROLE GESTUAL E FLUXO DE TELEMETRIA // AEROGLOVE</text>
-  <text x="1055" y="25" class="font-tech title-strip" text-anchor="end" fill="rgba(56, 189, 248, 0.4)">PROTOCOL: ESP-NOW 2.4G</text>
+  <text x="36" y="25" class="font-tech title-strip">HOW A GESTURE BECOMES FLIGHT // AEROGLOVE</text>
+  <text x="1055" y="25" class="font-tech title-strip" text-anchor="end" fill="rgba(56, 189, 248, 0.4)">ESP-NOW OR BLE, 2.4 GHZ</text>
 
   <!-- ==================== NODE 1: IMU SENSOR ==================== -->
   <g transform="translate(25, 60)">
     <polygon points="8,0 172,0 180,8 180,102 172,110 8,110 0,102 0,8" fill="rgba(15, 23, 42, 0.8)" stroke="rgba(56, 189, 248, 0.3)" stroke-width="1.5"/>
     <rect x="12" y="14" width="4" height="12" fill="#38bdf8" />
-    <text x="22" y="24" class="font-tech node-title">01. SENSOR (LUVA)</text>
-    <text x="12" y="46" class="font-tech node-subtext">Módulo GY-91 na Mão</text>
-    <text x="12" y="60" class="font-tech node-subtext">MPU-9250 (Giro/Acel)</text>
-    <text x="12" y="74" class="font-tech node-subtext">BMP280 (Barômetro)</text>
-    <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ I2C @ 400kHz ]</text>
+    <text x="22" y="24" class="font-tech node-title">01. SENSOR (GLOVE)</text>
+    <text x="12" y="46" class="font-tech node-subtext">GY-91 on the hand</text>
+    <text x="12" y="60" class="font-tech node-subtext">MPU-9250: gyro + accel</text>
+    <text x="12" y="74" class="font-tech node-subtext">BMP280: temperature</text>
+    <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ I2C 400 kHz ]</text>
   </g>
 
   <!-- Flow 1 -> 2 -->
@@ -128,10 +128,10 @@
     <polygon points="8,0 172,0 180,8 180,102 172,110 8,110 0,102 0,8" fill="rgba(15, 23, 42, 0.8)" stroke="#00f0ff" stroke-width="1.5" filter="url(#glow-cyan)"/>
     <rect x="12" y="14" width="4" height="12" fill="#00f0ff" />
     <text x="22" y="24" class="font-tech node-title">02. MADGWICK AHRS</text>
-    <text x="12" y="46" class="font-tech node-subtext">Fusão de Atitude 100Hz</text>
-    <text x="12" y="60" class="font-tech node-subtext">Quatérnios sem Drift</text>
-    <text x="12" y="74" class="font-tech node-subtext">Deadband &amp; Expo Gestual</text>
-    <text x="12" y="96" class="font-tech node-tag" fill="#00f0ff">[ R / P / Y / THR ]</text>
+    <text x="12" y="46" class="font-tech node-subtext">Attitude at 100 Hz</text>
+    <text x="12" y="60" class="font-tech node-subtext">Gyro bias calibrated</text>
+    <text x="12" y="74" class="font-tech node-subtext">Deadband and expo</text>
+    <text x="12" y="96" class="font-tech node-tag" fill="#00f0ff">[ STICKS + ACTIONS ]</text>
   </g>
 
   <!-- Flow 2 -> 3 -->
@@ -142,11 +142,11 @@
   <g transform="translate(455, 60)">
     <polygon points="8,0 172,0 180,8 180,102 172,110 8,110 0,102 0,8" fill="rgba(15, 23, 42, 0.8)" stroke="#38bdf8" stroke-width="1.5" filter="url(#glow-blue)"/>
     <rect x="12" y="14" width="4" height="12" fill="#38bdf8" />
-    <text x="22" y="24" class="font-tech node-title">03. RF ESP-NOW</text>
-    <text x="12" y="46" class="font-tech node-subtext">Link P2P 2.4GHz</text>
-    <text x="12" y="60" class="font-tech node-subtext">Pacote 14 Bytes Binário</text>
-    <text x="12" y="74" class="font-tech node-subtext">Fallback: BLE NUS</text>
-    <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ LATÊNCIA &lt; 10MS ]</text>
+    <text x="22" y="24" class="font-tech node-title">03. RADIO</text>
+    <text x="12" y="46" class="font-tech node-subtext">ESP-NOW: 14 B, 100 Hz</text>
+    <text x="12" y="60" class="font-tech node-subtext">BLE: 8 B, 20 Hz</text>
+    <text x="12" y="74" class="font-tech node-subtext">No Wi-Fi network</text>
+    <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ PICK ONE ]</text>
   </g>
 
   <!-- Flow 3 -> 4 -->
@@ -157,11 +157,11 @@
   <g transform="translate(670, 60)">
     <polygon points="8,0 172,0 180,8 180,102 172,110 8,110 0,102 0,8" fill="rgba(15, 23, 42, 0.8)" stroke="#0ea5e9" stroke-width="1.5" filter="url(#glow-soft)"/>
     <rect x="12" y="14" width="4" height="12" fill="#0ea5e9" />
-    <text x="22" y="24" class="font-tech node-title">04. RECEPTOR (DRONE)</text>
-    <text x="12" y="46" class="font-tech node-subtext">ESP32 Receiver Polling</text>
-    <text x="12" y="60" class="font-tech node-subtext">Decodificador 4 Canais</text>
-    <text x="12" y="74" class="font-tech node-subtext">Failsafe Watchdog 200ms</text>
-    <text x="12" y="96" class="font-tech node-tag" fill="#0ea5e9">[ FAILSAFE ATIVO ]</text>
+    <text x="22" y="24" class="font-tech node-title">04. RECEIVER (DRONE)</text>
+    <text x="12" y="46" class="font-tech node-subtext">Validates each packet</text>
+    <text x="12" y="60" class="font-tech node-subtext">Silent 0.2 s: hover</text>
+    <text x="12" y="74" class="font-tech node-subtext">Silent 1 s: land</text>
+    <text x="12" y="96" class="font-tech node-tag" fill="#0ea5e9">[ FAILSAFE ]</text>
   </g>
 
   <!-- Flow 4 -> 5 -->
@@ -172,19 +172,19 @@
   <g transform="translate(885, 60)">
     <polygon points="8,0 172,0 180,8 180,102 172,110 8,110 0,102 0,8" fill="rgba(15, 23, 42, 0.8)" stroke="rgba(56, 189, 248, 0.5)" stroke-width="1.5"/>
     <rect x="12" y="14" width="4" height="12" fill="#38bdf8" />
-    <text x="22" y="24" class="font-tech node-title">05. MIXER &amp; ESCs</text>
-    <text x="12" y="46" class="font-tech node-subtext">Geometria Quad-X</text>
-    <text x="12" y="60" class="font-tech node-subtext">PWM / DShot Signals</text>
-    <text x="12" y="74" class="font-tech node-subtext">Controle de Empuxo</text>
-    <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ 4X MOTORES M1-M4 ]</text>
+    <text x="22" y="24" class="font-tech node-title">05. PYDRONE</text>
+    <text x="12" y="46" class="font-tech node-subtext">drone.DRONE.control()</text>
+    <text x="12" y="60" class="font-tech node-subtext">Attitude + height PID</text>
+    <text x="12" y="74" class="font-tech node-subtext">In 01Studio firmware</text>
+    <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ 4 MOTORS ]</text>
   </g>
 
   <!-- 3. BOTTOM DECAL TELEMETRY -->
   <line x1="20" y1="195" x2="1060" y2="195" stroke="rgba(56, 189, 248, 0.12)" stroke-width="1"/>
   <g class="font-tech node-subtext" fill="rgba(56, 189, 248, 0.45)">
-    <text x="25" y="215">SYS_PIPELINE: ACTIVE</text>
-    <text x="280" y="215">AHRS_CONVERGENCE: &lt;0.05 RAD</text>
-    <text x="600" y="215">FAILSAFE_CUTOFF: 200MS</text>
-    <text x="1055" y="215" text-anchor="end" fill="#38bdf8" font-weight="bold">LINK_STABILITY: 99.8%</text>
+    <text x="25" y="215">GLOVE: ESP32-S3</text>
+    <text x="280" y="215">FULL SCALE: 30 DEG</text>
+    <text x="600" y="215">+ IS RIGHT / FORWARD / CW / UP</text>
+    <text x="1055" y="215" text-anchor="end" fill="#38bdf8" font-weight="bold">MICROPYTHON</text>
   </g>
 </svg>

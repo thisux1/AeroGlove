@@ -127,7 +127,7 @@ export function createFlightView(canvas) {
       controls.target.add(step)
       camera.position.add(step)
       controls.update()
-      fit(renderer, camera)
+      fit(renderer, camera, true)
       renderer.render(scene, camera)
     },
   }
@@ -181,7 +181,7 @@ export function createHandView(canvas) {
   }
 }
 
-function fit(renderer, camera) {
+function fit(renderer, camera, shifted = false) {
   const { clientWidth: w, clientHeight: h } = renderer.domElement
   const ratio = Math.min(devicePixelRatio, 2)
   const size = renderer.getSize(new THREE.Vector2())
@@ -189,5 +189,8 @@ function fit(renderer, camera) {
   renderer.setPixelRatio(ratio)
   renderer.setSize(w, h, false)
   camera.aspect = w / h
+  // On wide screens the controls cover the lower left, so aim the picture at the free area.
+  if (shifted && w > 800) camera.setViewOffset(w, h, -w * 0.15, h * 0.1, w, h)
+  else camera.clearViewOffset()
   camera.updateProjectionMatrix()
 }

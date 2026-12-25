@@ -180,11 +180,11 @@
   <!-- 6. TOP HEADER TELEMETRY STRIP -->
   <text x="30" y="42" class="font-mono" fill="rgba(56, 189, 248, 0.5)" font-size="9" letter-spacing="1.5">SYS_CORE: ESP32-S3</text>
   <text x="175" y="42" class="font-mono" fill="rgba(255, 255, 255, 0.25)" font-size="9">|</text>
-  <text x="195" y="42" class="font-mono" fill="rgba(56, 189, 248, 0.5)" font-size="9" letter-spacing="1.5">RF_LINK: ESP-NOW (2.4GHz)</text>
+  <text x="195" y="42" class="font-mono" fill="rgba(56, 189, 248, 0.5)" font-size="9" letter-spacing="1.5">RF: ESP-NOW / BLE 2.4GHz</text>
   <text x="385" y="42" class="font-mono" fill="rgba(255, 255, 255, 0.25)" font-size="9">|</text>
   <text x="405" y="42" class="font-mono" fill="rgba(56, 189, 248, 0.5)" font-size="9" letter-spacing="1.5">RATE: 100Hz AHRS</text>
 
-  <g transform="translate(1085, 34)">
+  <g transform="translate(1040, 34)">
     <circle cx="0" cy="5" r="3.5" fill="#00f0ff" class="status-blink-fast" filter="url(#glow-soft)" />
     <text x="12" y="8" class="font-mono" fill="#38bdf8" font-size="10" font-weight="bold" letter-spacing="1.5">ARMED // LIVE</text>
   </g>
@@ -433,7 +433,7 @@
         <rect x="0" y="0" width="8" height="8" rx="1.5" fill="#00f0ff" filter="url(#glow-soft)"/>
         <circle cx="4" cy="4" r="1.5" fill="#030712"/>
         <text x="20" y="8.5" class="font-mono" fill="rgba(241, 245, 249, 0.82)" font-size="11.5" letter-spacing="0.3">
-          <tspan fill="#38bdf8" font-weight="bold">Fusão Sensorial 9-DOF:</tspan> Madgwick AHRS @ 100Hz (GY-91 / MPU-9250)
+          <tspan fill="#38bdf8" font-weight="bold">Fusão sensorial:</tspan> Madgwick a 100 Hz, acelerômetro + giroscópio (GY-91)
         </text>
       </g>
 
@@ -442,7 +442,7 @@
         <rect x="0" y="0" width="8" height="8" rx="1.5" fill="#38bdf8" filter="url(#glow-soft)"/>
         <circle cx="4" cy="4" r="1.5" fill="#030712"/>
         <text x="20" y="8.5" class="font-mono" fill="rgba(241, 245, 249, 0.82)" font-size="11.5" letter-spacing="0.3">
-          <tspan fill="#38bdf8" font-weight="bold">Telemetria &amp; Link RF:</tspan> Protocolo ESP-NOW peer-to-peer (&lt;10ms) &amp; BLE NUS
+          <tspan fill="#38bdf8" font-weight="bold">Dois rádios:</tspan> ESP-NOW ou BLE, direto da luva para o drone
         </text>
       </g>
 
@@ -451,7 +451,7 @@
         <rect x="0" y="0" width="8" height="8" rx="1.5" fill="#0284c7" filter="url(#glow-soft)"/>
         <circle cx="4" cy="4" r="1.5" fill="#030712"/>
         <text x="20" y="8.5" class="font-mono" fill="rgba(241, 245, 249, 0.82)" font-size="11.5" letter-spacing="0.3">
-          <tspan fill="#38bdf8" font-weight="bold">Firmware Modular:</tspan> Calibração I2C, deadband/expo e failsafe de 200ms
+          <tspan fill="#38bdf8" font-weight="bold">Failsafe:</tspan> sem a luva, o drone paira e depois pousa sozinho
         </text>
       </g>
 
@@ -466,8 +466,8 @@
   <g class="font-mono" fill="rgba(56, 189, 248, 0.45)" font-size="9" letter-spacing="1">
     <text x="30" y="346">IMU: GY-91 [MPU-9250 + BMP280]</text>
     <text x="310" y="346">CHANNELS: 4CH (THR / ROLL / PITCH / YAW)</text>
-    <text x="660" y="346">FAILSAFE: ACTIVE (&gt;200MS CUTOFF)</text>
-    <text x="1170" y="346" text-anchor="end" fill="#38bdf8" font-weight="bold">LINK_QUALITY: 100% (-42dBm)</text>
+    <text x="660" y="346">FAILSAFE: HOVER 0.2 S, LAND 1 S</text>
+    <text x="1170" y="346" text-anchor="end" fill="#38bdf8" font-weight="bold">LOOP: 100 HZ</text>
   </g>
 
 </svg>

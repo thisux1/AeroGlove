@@ -1,19 +1,19 @@
 // Runs the firmware on the real MicroPython interpreter (WebAssembly build):
 // boots each board from the flat file layout that gets flashed, then flies.
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript/micropython.mjs'
-import { readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-async function board(folders) {
+async function board(name) {
   const mp = await loadMicroPython({ heapsize: 16e6, stdout: line => console.log('  ' + line) })
   mp.FS.mkdir('/flash')
-  for (const folder of folders) {
-    for (const file of readdirSync(`${root}/${folder}`).filter(f => f.endsWith('.py'))) {
-      mp.FS.writeFile(`/flash/${file}`, readFileSync(`${root}/${folder}/${file}`, 'utf8'))
-    }
+  const list = execFileSync('python3', ['flash.py', name, '--list'], { cwd: root, encoding: 'utf8' })
+  for (const file of list.trim().split('\n')) {
+    mp.FS.writeFile(`/flash/${file.split('/').pop()}`, readFileSync(`${root}/${file}`, 'utf8'))
   }
   return mp
 }
@@ -38,12 +38,12 @@ assert hw.clock.us > 3000000
 ${expected}
 `
 
-for (const [name, folders, expected] of [
-  ['glove', ['controller', 'shared'], 'assert hw.air.sent > 150, hw.air.sent'],
-  ['drone', ['drone', 'shared'], ''],
+for (const [name, expected] of [
+  ['glove', 'assert hw.air.sent > 150, hw.air.sent'],
+  ['drone', ''],
 ]) {
   console.log(`boot: ${name}`)
-  const mp = await board(folders)
+  const mp = await board(name)
   mp.FS.mkdir('/sim')
   for (const file of ['fakehw.py', 'quad.py']) {
     mp.FS.writeFile(`/sim/${file}`, readFileSync(`${root}/sim/${file}`, 'utf8'))
