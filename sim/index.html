@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171614">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>AeroGlove simulator</title>
-  <meta name="description" content="Fly a simulated pyDrone with the real AeroGlove firmware, running on MicroPython in your browser.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 7l18 18M25 7L7 25' stroke='%2338bdf8' stroke-width='3'/><g fill='%2338bdf8'><circle cx='7' cy='7' r='5'/><circle cx='25' cy='7' r='5'/><circle cx='7' cy='25' r='5'/><circle cx='25' cy='25' r='5'/></g></svg>">
+  <meta name="description" content="Fly a small drone through an attic by tilting your phone. The real AeroGlove firmware runs in the page, on MicroPython.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23171614'/><path d='M9 9l14 14M23 9L9 23' stroke='%23ece6d8' stroke-width='2.5'/><g fill='%239fb894'><circle cx='9' cy='9' r='4'/><circle cx='23' cy='9' r='4'/></g><g fill='%23a9a294'><circle cx='9' cy='23' r='4'/><circle cx='23' cy='23' r='4'/></g></svg>">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   {
@@ -22,59 +24,69 @@
   <main>
     <section class="stage" data-t-label="scene">
       <canvas id="flight"></canvas>
+
       <header>
         <h1>AeroGlove</h1>
         <p id="message" role="status" data-t="loading"></p>
+        <p id="note" hidden></p>
       </header>
+      <p id="race" hidden><b id="hoop"></b> <span id="clock"></span> <span id="best"></span></p>
+      <svg id="marker" viewBox="-12 -12 24 24" aria-hidden="true" hidden><path d="M-6 -8L8 0L-6 8Z"/></svg>
+
+      <nav>
+        <button id="leave" class="cockpit" data-t="leave"></button>
+        <span class="gap"></span>
+        <button id="relevel" class="cockpit" data-t="relevel"></button>
+        <button id="camera" class="cockpit"></button>
+        <button id="sound" aria-pressed="false"></button>
+        <button id="language"></button>
+      </nav>
+
       <div class="controls">
         <div id="pad" data-t-label="pad">
           <canvas id="hand"></canvas>
           <span data-t="drag"></span>
         </div>
         <div class="buttons">
-          <button id="action" class="primary"><span><span data-t="action"></span><small data-t="actionHold"></small></span><kbd>Space</kbd></button>
+          <button id="action" class="primary"><span><span id="actionLabel"></span><small data-t="actionHold"></small></span><kbd>Space</kbd></button>
           <button id="up"><span data-t="up"></span><kbd>R</kbd></button>
           <button id="down"><span data-t="down"></span><kbd>F</kbd></button>
           <button id="left"><span data-t="left"></span><kbd>Q</kbd></button>
           <button id="right"><span data-t="right"></span><kbd>E</kbd></button>
           <button id="flick" class="wide"><span data-t="flick"></span><kbd>G</kbd></button>
-          <button id="phone" class="wide" hidden data-t="phone"></button>
         </div>
+        <button id="immerse"><b data-t="immerse"></b><small id="immerseHint"></small></button>
       </div>
+      <div id="level" class="cockpit" aria-hidden="true"><i></i></div>
     </section>
 
     <aside>
-      <section>
-        <h2 data-t="faults"></h2>
-        <label class="row"><span data-t="link"></span>
-          <select id="link"><option value="espnow">ESP-NOW</option><option value="ble">BLE</option></select></label>
-        <label class="row"><span data-t="loss"></span>
-          <input id="loss" type="range" min="0" max="90" step="5" value="0"><output id="lossValue">0%</output></label>
-        <label class="row"><span data-t="cut"></span><input id="cut" type="checkbox"></label>
-        <label class="row"><span data-t="unplug"></span><input id="unplug" type="checkbox"></label>
-        <button id="restart" class="wide" data-t="restart"></button>
-      </section>
-
-      <section>
-        <h2 data-t="attitude"></h2>
+      <section class="station" id="hand-station">
+        <h2 data-t="handStation"></h2>
         <ul class="legend">
           <li><i class="hand"></i><span data-t="trueHand"></span></li>
           <li><i class="estimate"></i><span data-t="estimate"></span></li>
         </ul>
-        <figure><figcaption>Roll</figcaption><canvas id="rollChart"></canvas></figure>
-        <figure><figcaption>Pitch</figcaption><canvas id="pitchChart"></canvas></figure>
+        <figure><figcaption data-t="rollAxis"></figcaption><canvas id="rollChart"></canvas></figure>
+        <figure><figcaption data-t="pitchAxis"></figcaption><canvas id="pitchChart"></canvas></figure>
         <div id="tooltip" hidden></div>
+        <label class="row fault"><span data-t="unplug"></span><input id="unplug" type="checkbox"></label>
       </section>
 
-      <section>
-        <h2 data-t="sticks"></h2>
+      <section class="station" id="radio-station">
+        <h2 data-t="radioStation"></h2>
+        <div id="packet" data-t-label="packet"></div>
+        <label class="row"><span data-t="link"></span>
+          <select id="link"><option value="espnow">ESP-NOW</option><option value="ble">BLE</option></select></label>
+        <label class="row"><span data-t="loss"></span>
+          <input id="loss" type="range" min="0" max="90" step="5" value="0"><output id="lossValue">0%</output></label>
+        <label class="row fault"><span data-t="cut"></span><input id="cut" type="checkbox"></label>
+      </section>
+
+      <section class="station" id="drone-station">
+        <h2 data-t="droneStation"></h2>
+        <p id="linkState"></p>
         <dl id="sticks"></dl>
-        <p class="packet"><span data-t="packet"></span> <code id="packet"></code></p>
-      </section>
-
-      <section>
-        <h2 data-t="drone"></h2>
-        <p id="linkState" class="state"></p>
         <dl class="facts">
           <div><dt data-t="height"></dt><dd id="height"></dd></div>
           <div><dt data-t="heading"></dt><dd id="heading"></dd></div>
@@ -82,16 +94,12 @@
         </dl>
       </section>
 
-      <section>
-        <h2 data-t="serial"></h2>
+      <button id="restart" data-t="restart"></button>
+      <details>
+        <summary data-t="serial"></summary>
         <pre id="serial"></pre>
-      </section>
-
-      <footer>
-        <p data-t="about"></p>
-        <p><a href="https://github.com/thisux1/AeroGlove" data-t="source"></a>
-          <button id="language" class="plain"></button></p>
-      </footer>
+      </details>
+      <footer><p data-t="about"></p><a href="https://github.com/thisux1/AeroGlove" data-t="source"></a></footer>
     </aside>
   </main>
 </body>

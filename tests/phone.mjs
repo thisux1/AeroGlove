@@ -1,5 +1,7 @@
 // A physical phone, held in the usual ways, flying the real firmware through sim/phone.js.
+import { Course } from '../sim/course.js'
 import { PhoneImu } from '../sim/phone.js'
+import { Pilot } from './pilot.mjs'
 
 const RAD = Math.PI / 180
 const G = 9.80665
@@ -120,4 +122,34 @@ export function flyWithPhone(page, options) {
     run(1)
   }
   expect('swipe to the right', 0.4, [0, 0, 1], -80)
+}
+
+/** A whole lap through the hoops, steered only by moving the phone and by two buttons. */
+export function flyLap(page) {
+  const phone = new Phone({ screenAngle: 90, elevation: 50 })
+  const imu = new PhoneImu()
+  const pilot = new Pilot(phone)
+  const course = new Course()
+  imu.settle(90)
+  while (!imu.ready) {
+    const { orientation, motion } = phone.step()
+    imu.onOrientation(orientation)
+    imu.onMotion(motion, phone.t * 1000)
+  }
+  page.start('espnow', 1)
+  let state = null, press = {}
+  for (let i = 0; i < 90 * 50; i++) {
+    const { orientation, motion } = phone.step(1 / 50)
+    imu.onOrientation(orientation)
+    imu.onMotion(motion, phone.t * 1000)
+    const hand = imu.read(1 / 50)
+    page.motion(...hand.imu)
+    state = JSON.parse(page.frame(2, hand.roll, hand.pitch, hand.yaw, Boolean(press.up), Boolean(press.down), false))
+    if (i === 100) phone.flickAt = phone.t
+    check(!state.crashed, 'crashed on the course')
+    if (state.state !== 'flying' || state.pos[2] < 0.6) continue
+    press = pilot.steer(state, 1 / 50)
+    if (course.update(state.pos, state.t) === 'best') return course.best
+  }
+  throw new Error(`phone: no lap in 90 s, stuck at hoop ${course.next + 1}, drone at ${state.pos.map(v => v.toFixed(2))}`)
 }

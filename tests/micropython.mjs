@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
-import { flyWithPhone } from './phone.mjs'
+import './course.mjs'
+import { flyLap, flyWithPhone } from './phone.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -99,3 +100,4 @@ for (const options of [
   }
 }
 if (failures.length) process.exit(1)
+console.log(`  a lap through the hoops in ${flyLap(page).toFixed(1)} s`)
