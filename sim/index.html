@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AeroGlove simulator</title>
+  <meta name="description" content="Fly a simulated pyDrone with the real AeroGlove firmware, running on MicroPython in your browser.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 7l18 18M25 7L7 25' stroke='%2338bdf8' stroke-width='3'/><g fill='%2338bdf8'><circle cx='7' cy='7' r='5'/><circle cx='25' cy='7' r='5'/><circle cx='7' cy='25' r='5'/><circle cx='25' cy='25' r='5'/></g></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+      "micropython": "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.29.0-6/micropython.mjs"
+    }
+  }
+  </script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <section class="stage" data-t-label="scene">
+      <canvas id="flight"></canvas>
+      <header>
+        <h1>AeroGlove</h1>
+        <p id="message" role="status" data-t="loading"></p>
+      </header>
+      <div class="controls">
+        <div id="pad" data-t-label="pad">
+          <canvas id="hand"></canvas>
+          <span data-t="drag"></span>
+        </div>
+        <div class="buttons">
+          <button id="action" class="primary"><span><span data-t="action"></span><small data-t="actionHold"></small></span><kbd>Space</kbd></button>
+          <button id="up"><span data-t="up"></span><kbd>R</kbd></button>
+          <button id="down"><span data-t="down"></span><kbd>F</kbd></button>
+          <button id="left"><span data-t="left"></span><kbd>Q</kbd></button>
+          <button id="right"><span data-t="right"></span><kbd>E</kbd></button>
+          <button id="flick" class="wide"><span data-t="flick"></span><kbd>G</kbd></button>
+          <button id="phone" class="wide" hidden data-t="phone"></button>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <section>
+        <h2 data-t="faults"></h2>
+        <label class="row"><span data-t="link"></span>
+          <select id="link"><option value="espnow">ESP-NOW</option><option value="ble">BLE</option></select></label>
+        <label class="row"><span data-t="loss"></span>
+          <input id="loss" type="range" min="0" max="90" step="5" value="0"><output id="lossValue">0%</output></label>
+        <label class="row"><span data-t="cut"></span><input id="cut" type="checkbox"></label>
+        <label class="row"><span data-t="unplug"></span><input id="unplug" type="checkbox"></label>
+        <button id="restart" class="wide" data-t="restart"></button>
+      </section>
+
+      <section>
+        <h2 data-t="attitude"></h2>
+        <ul class="legend">
+          <li><i class="hand"></i><span data-t="trueHand"></span></li>
+          <li><i class="estimate"></i><span data-t="estimate"></span></li>
+        </ul>
+        <figure><figcaption>Roll</figcaption><canvas id="rollChart"></canvas></figure>
+        <figure><figcaption>Pitch</figcaption><canvas id="pitchChart"></canvas></figure>
+        <div id="tooltip" hidden></div>
+      </section>
+
+      <section>
+        <h2 data-t="sticks"></h2>
+        <dl id="sticks"></dl>
+        <p class="packet"><span data-t="packet"></span> <code id="packet"></code></p>
+      </section>
+
+      <section>
+        <h2 data-t="drone"></h2>
+        <p id="linkState" class="state"></p>
+        <dl class="facts">
+          <div><dt data-t="height"></dt><dd id="height"></dd></div>
+          <div><dt data-t="heading"></dt><dd id="heading"></dd></div>
+          <div><dt data-t="tilt"></dt><dd id="tilt"></dd></div>
+        </dl>
+      </section>
+
+      <section>
+        <h2 data-t="serial"></h2>
+        <pre id="serial"></pre>
+      </section>
+
+      <footer>
+        <p data-t="about"></p>
+        <p><a href="https://github.com/thisux1/AeroGlove" data-t="source"></a>
+          <button id="language" class="plain"></button></p>
+      </footer>
+    </aside>
+  </main>
+</body>
+</html>

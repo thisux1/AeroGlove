@@ -48,7 +48,7 @@ class Flight(FlightCase):
 
     def test_flick_takes_off_and_lands(self):
         world = World()
-        world.run(3)
+        world.run(1.5)  # as soon as calibration ends
         world.hand.flick()
         world.run(3)
         self.assertEqual(world.craft.state, "flying")

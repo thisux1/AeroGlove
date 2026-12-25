@@ -49,6 +49,7 @@ class DRONE:
         self._sticks = (0, 0, 0, 0)
         self._target_z = 0.0
         self._home_yaw = 0.0
+        self._target_yaw = 0.0
         self._left_us = 0
 
     # The pyDrone API
@@ -72,7 +73,7 @@ class DRONE:
         if not self.crashed:
             self.state = FLYING
             self._target_z = distance / 100
-            self._home_yaw = self.attitude()[2]
+            self._home_yaw = self._target_yaw = self.attitude()[2]
 
     def landing(self):
         self.calls.append("landing")
@@ -122,7 +123,13 @@ class DRONE:
         p, q, r = self.rate
         roll_u = 0.03 * (_clamp(9 * (want[0] - roll), MAX_TILT_RATE) - p)
         pitch_u = 0.03 * (_clamp(9 * (want[1] - pitch), MAX_TILT_RATE) - q)
-        yaw_u = 0.08 * (-yaw_stick / 100 * MAX_YAW_RATE - r)
+        if yaw_stick:
+            turn_rate = -yaw_stick / 100 * MAX_YAW_RATE
+            self._target_yaw = yaw
+        else:
+            off = self._target_yaw - yaw
+            turn_rate = 4 * atan2(sin(off), cos(off))
+        yaw_u = 0.08 * (turn_rate - r)
 
         z, vz = self.pos[2], self.vel[2]
         if self.state == LANDING:

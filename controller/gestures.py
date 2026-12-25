@@ -39,7 +39,7 @@ class FlickDetector:
     def __init__(self, threshold_g):
         self.threshold_g = threshold_g
         self._calm_ms = 0
-        self._cooldown_ms = self.COOLDOWN_MS
+        self._cooldown_ms = 0
 
     def update(self, vertical_g, level, dt_ms):
         """`vertical_g` is the upward acceleration with gravity already removed."""

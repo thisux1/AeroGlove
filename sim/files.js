@@ -1,0 +1,22 @@
+// Every Python file the simulator loads, straight from the repository: no copies.
+export const FILES = [
+  'shared/protocol.py',
+  'controller/glove_config.py',
+  'controller/gestures.py',
+  'controller/imu_madgwick.py',
+  'controller/mpu925x.py',
+  'controller/bmp280_min.py',
+  'controller/gy91.py',
+  'controller/espnow_tx.py',
+  'controller/ble_nus_client.py',
+  'controller/glove.py',
+  'drone/drone_config.py',
+  'drone/espnow_rx.py',
+  'drone/ble_nus_server.py',
+  'drone/receiver.py',
+  'sim/fakehw.py',
+  'sim/quad.py',
+  'sim/world.py',
+  'sim/fly.py',
+  'sim/browser.py',
+]

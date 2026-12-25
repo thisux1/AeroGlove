@@ -3,16 +3,16 @@
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript/micropython.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { FILES } from '../sim/files.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-async function board(folders, separate) {
+async function board(folders) {
   const mp = await loadMicroPython({ heapsize: 16e6, stdout: line => console.log('  ' + line) })
+  mp.FS.mkdir('/flash')
   for (const folder of folders) {
-    const target = separate ? `/${folder}` : '/flash'
-    if (!mp.FS.analyzePath(target).exists) mp.FS.mkdir(target)
     for (const file of readdirSync(`${root}/${folder}`).filter(f => f.endsWith('.py'))) {
-      mp.FS.writeFile(`${target}/${file}`, readFileSync(`${root}/${folder}/${file}`, 'utf8'))
+      mp.FS.writeFile(`/flash/${file}`, readFileSync(`${root}/${folder}/${file}`, 'utf8'))
     }
   }
   return mp
@@ -43,7 +43,7 @@ for (const [name, folders, expected] of [
   ['drone', ['drone', 'shared'], ''],
 ]) {
   console.log(`boot: ${name}`)
-  const mp = await board(folders, false)
+  const mp = await board(folders)
   mp.FS.mkdir('/sim')
   for (const file of ['fakehw.py', 'quad.py']) {
     mp.FS.writeFile(`/sim/${file}`, readFileSync(`${root}/sim/${file}`, 'utf8'))
@@ -51,11 +51,28 @@ for (const [name, folders, expected] of [
   mp.runPython(boot(expected))
 }
 
+// The web simulator loads exactly FILES, so a file missing from that list fails here.
+async function simulator() {
+  const mp = await loadMicroPython({ heapsize: 4 * 1024 * 1024, stdout: line => console.log('  ' + line) })
+  mp.FS.mkdir('/flash')
+  for (const file of FILES) {
+    mp.FS.writeFile(`/flash/${file.split('/').pop()}`, readFileSync(`${root}/${file}`, 'utf8'))
+  }
+  mp.runPython('import sys\nsys.path[:] = ["/flash"]')
+  return mp
+}
+
 console.log('flight')
-const mp = await board(['controller', 'drone', 'shared', 'sim'], true)
-mp.runPython(`
-import sys
-sys.path[:] = ['/controller', '/drone', '/shared', '/sim']
-import fly
-assert fly.main()
-`)
+;(await simulator()).runPython('import fly\nassert fly.main()')
+
+console.log('web bridge')
+const page = (await simulator()).pyimport('browser')
+page.start('espnow')
+const frame = action => JSON.parse(page.frame(1, 0, 0, 0, false, false, action))
+for (let i = 0; i < 200; i++) frame(false)
+const started = performance.now()
+for (let i = 0; i < 300; i++) frame(i < 10)
+const cost = (performance.now() - started) / 300
+console.log(`  ${cost.toFixed(2)} ms of work per 10 ms of flight`)
+if (frame(false).state !== 'flying') throw new Error('web bridge: the drone did not take off')
+if (cost > 8) throw new Error('web bridge: slower than real time')
