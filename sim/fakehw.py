@@ -87,6 +87,57 @@ class BmpRegisters:
         return bytes(n)
 
 
+class TofRegisters:
+    """VL53L1X. `see()` returns the metres ahead when a reading starts."""
+
+    PLL = 0x0286
+
+    def __init__(self, clock, rng):
+        self.regs = {0xE5: 1, 0x10F: 0xEA, 0x110: 0xCC, 0xDE: self.PLL >> 8, 0xDF: self.PLL & 255}
+        self.see = lambda: 1e9
+        self.dead = False
+        self._clock = clock
+        self._rng = rng
+        self._due_us = None
+        self._result = None
+
+    def _word(self, reg, n):
+        value = 0
+        for i in range(n):
+            value = value << 8 | self.regs.get(reg + i, 0)
+        return value
+
+    def write(self, reg, data):
+        for i, byte in enumerate(data):
+            self.regs[reg + i] = byte
+        if reg <= 0x87 < reg + len(data):
+            self._due_us = self._clock.us + self._period_us() if self.regs[0x87] == 0x40 else None
+            self._result = None
+        elif reg == 0x86:
+            self._result = None
+
+    def _period_us(self):
+        return round(self._word(0x6C, 4) / (self.PLL * 1.075) * 1000)
+
+    def _measure(self):
+        if self._due_us is None or self._clock.us < self._due_us or self.dead:
+            return
+        # Free-running: readings nobody fetched in time are replaced by the newest one.
+        period = max(1000, self._period_us())
+        self._due_us += ((self._clock.us - self._due_us) // period + 1) * period
+        mm = round(self.see() * 1000 + (self._rng() - 0.5) * 20)
+        self._result = (4, 0) if mm > 3600 else (8, 0) if mm < 40 else (9, mm)
+
+    def read(self, reg, n):
+        self._measure()
+        if reg == 0x31:
+            return bytes((2 | (self._result is not None),))
+        if reg == 0x89:
+            status, mm = self._result or (0, 0)
+            return (bytes((status,)) + bytes(12) + bytes((mm >> 8, mm & 255)) + bytes(2))[:n]
+        return bytes([self.regs.get(reg + i, 0) for i in range(n)])
+
+
 def _s16(value):
     return max(-32768, min(32767, round(value)))
 
@@ -96,22 +147,24 @@ class I2CBus:
         self.devices = devices  # {address: register map}
         self.broken = False
 
-    def _device(self, addr):
+    def _device(self, addr, addrsize=8):
         if self.broken or addr not in self.devices:
             raise OSError(19)  # ENODEV, what the ESP32 reports for a missing ACK
+        if addrsize != (16 if addr == 0x29 else 8):
+            raise ValueError("this chip does not have %d-bit registers" % addrsize)
         return self.devices[addr]
 
     def scan(self):
         return [] if self.broken else sorted(self.devices)
 
-    def readfrom_mem(self, addr, reg, n):
-        return self._device(addr).read(reg, n)
+    def readfrom_mem(self, addr, reg, n, addrsize=8):
+        return self._device(addr, addrsize).read(reg, n)
 
     def readfrom_mem_into(self, addr, reg, buf):
         buf[:] = self._device(addr).read(reg, len(buf))
 
-    def writeto_mem(self, addr, reg, data):
-        self._device(addr).write(reg, data)
+    def writeto_mem(self, addr, reg, data, addrsize=8):
+        self._device(addr, addrsize).write(reg, data)
 
 
 class Pins:
@@ -367,7 +420,7 @@ class Hardware:
     FIRMWARE = (
         "protocol", "glove_config", "gestures", "imu_madgwick", "mpu925x", "bmp280_min", "gy91",
         "espnow_tx", "ble_nus_client", "glove",
-        "drone_config", "battery", "espnow_rx", "ble_nus_server", "receiver",
+        "drone_config", "battery", "brake", "vl53l1x", "espnow_rx", "ble_nus_server", "receiver",
     )
 
     def __init__(self, rng, drone_class=None):
@@ -375,11 +428,16 @@ class Hardware:
         self.mpu = MpuRegisters()
         self.bmp = BmpRegisters()
         self.i2c = I2CBus({0x68: self.mpu, 0x76: self.bmp})
+        self.tof = TofRegisters(self.clock, rng)
+        self.nose = I2CBus({0x29: self.tof})  # the drone's expansion header
         self.pins = Pins()
         self.air = Air(self.clock, rng)
         self.modules = {
             "time": self.clock.module(),
-            "machine": Module(Pin=self.pins.Pin, I2C=lambda bus, sda, scl, freq: self.i2c),
+            "machine": Module(
+                Pin=self.pins.Pin,
+                I2C=lambda bus, sda, scl, freq: self.i2c,
+                SoftI2C=lambda scl, sda, freq: self.nose),
             "network": self.air.network_module(),
             "espnow": self.air.espnow_module(),
             "bluetooth": self.air.bluetooth_module(),

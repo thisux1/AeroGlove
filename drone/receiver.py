@@ -12,7 +12,7 @@ from battery import Battery
 import drone_config as cfg
 from protocol import (
     ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_AIRBORNE, FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW,
-    pack_telemetry, seq_is_newer)
+    FLAG_BRAKING, FLAG_RANGER_FAULT, pack_telemetry, seq_is_newer)
 
 LINK_OK = "ok"
 LINK_HOLD = "hold"
@@ -23,13 +23,15 @@ REPORT_MS = 200
 
 
 class Receiver:
-    def __init__(self, craft):
+    def __init__(self, craft, brake=None):
         self.craft = craft
+        self.brake = brake
         self.battery = Battery()
         self.states = craft.read_states()
         self.link = LINK_LOST
         self.airborne = False
-        self.sticks = (0, 0, 0, 0)
+        self.wanted = (0, 0, 0, 0)  # by the pilot
+        self.sticks = (0, 0, 0, 0)  # given to the flight controller
         self.accepted = 0
         self.rejected = 0
         self._last_ms = None
@@ -39,8 +41,15 @@ class Receiver:
 
     def step(self, cmd):
         """Call often, with a decoded Command or with None when nothing arrived."""
+        self._watch(time.ticks_ms())
+        self._obey(cmd)
+        if self.brake:
+            # Also without a packet: a drone that lost its glove still coasts towards the wall.
+            self.brake.update(self.states[1] / 100, self.states[8])
+            self._steer()
+
+    def _obey(self, cmd):
         now = time.ticks_ms()
-        self._watch(now)
         silence = None if self._last_ms is None else time.ticks_diff(now, self._last_ms)
 
         if cmd is not None:
@@ -90,9 +99,22 @@ class Receiver:
             flags |= FLAG_BATTERY_LOW
         if self.battery.empty:
             flags |= FLAG_BATTERY_EMPTY
-        return pack_telemetry(self.states, flags)
+        if self.brake is None:
+            return pack_telemetry(self.states, flags)
+        if self.brake.active and self.airborne:
+            flags |= FLAG_BRAKING
+        if self.brake.fault:
+            flags |= FLAG_RANGER_FAULT
+        return pack_telemetry(self.states, flags, self.brake.range_cm)
 
     def _control(self, rol, pit, yaw, thr):
+        self.wanted = (rol, pit, yaw, thr)
+        self._steer()
+
+    def _steer(self):
+        rol, pit, yaw, thr = self.wanted
+        if self.brake:
+            pit = self.brake.limit(pit)
         self.sticks = (rol, pit, yaw, thr)
         self.craft.control(rol=rol, pit=pit, yaw=yaw, thr=thr)
 
@@ -142,14 +164,29 @@ def make_link():
     raise ValueError("LINK must be 'espnow' or 'ble'")
 
 
+def make_brake():
+    if not cfg.OBSTACLE_BRAKE:
+        return None
+    if cfg.FLIGHT_MODE != 1:
+        raise ValueError("OBSTACLE_BRAKE looks where the nose points, so it needs FLIGHT_MODE = 1")
+    from machine import Pin, SoftI2C
+    from brake import Brake
+    from vl53l1x import VL53L1X
+    # In software, because the flight controller keeps one of the two hardware ports for
+    # its own sensors and does not say which.
+    i2c = SoftI2C(scl=Pin(cfg.BRAKE_SCL_PIN), sda=Pin(cfg.BRAKE_SDA_PIN), freq=400000)
+    return Brake(VL53L1X(i2c))
+
+
 def build():
     import drone
 
+    brake = make_brake()  # first: without the sensor it was told to trust, it must not fly
     craft = drone.DRONE(flightmode=cfg.FLIGHT_MODE)
     print("calibrating: keep the drone still and level")
     while not craft.read_calibrated():
         time.sleep_ms(100)
-    return Receiver(craft), make_link()
+    return Receiver(craft, brake), make_link()
 
 
 def turn(receiver, link, timeout_ms):

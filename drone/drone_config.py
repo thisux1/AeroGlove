@@ -19,3 +19,14 @@ BATTERY_LAND_V = 3.1  # lands, and does not take off again until the battery is 
 
 HOLD_AFTER_MS = 200  # silence before the sticks go to neutral (hover)
 LAND_AFTER_MS = 1000  # silence before landing
+
+# Obstacle brake: needs a VL53L1X on the nose, on the expansion header. It only sees what is
+# ahead, so it needs FLIGHT_MODE = 1. The gains come from the simulator, where they stop
+# the drone from up to about 3 m/s; the sensor does not see far enough for more. Try it by
+# hand, without propellers, before trusting it.
+OBSTACLE_BRAKE = False
+BRAKE_SDA_PIN = 1
+BRAKE_SCL_PIN = 6
+BRAKE_SENSOR_UP_DEG = 15  # mounted looking up a little, or the floor is in the way when leaning
+BRAKE_STOP_CM = 80
+BRAKE_LEAN_BACK = 60  # strongest backward stick it may use to stop, in percent

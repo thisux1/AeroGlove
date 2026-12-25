@@ -1,6 +1,7 @@
 """Turns hand motion and buttons into stick values and actions. No hardware access."""
 
-from protocol import ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW
+from protocol import (
+    ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW, FLAG_BRAKING)
 
 
 def shape(x, deadband, expo):
@@ -21,6 +22,8 @@ def alert_on(drone, ms):
         trouble = 2.5 < drone.battery_v <= 3.1  # the level the factory remote paints red
         urgent = False
     else:
+        if drone.flags & FLAG_BRAKING:
+            return ms % 100 < 50  # a purr, unlike any battery warning
         trouble = drone.flags & (FLAG_BATTERY_LOW | FLAG_BATTERY_EMPTY)
         urgent = drone.flags & FLAG_BATTERY_EMPTY and drone.height_cm > 15
     if urgent:

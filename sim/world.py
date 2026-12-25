@@ -7,6 +7,7 @@ from math import cos, sin, sqrt, pi
 
 import fakehw
 import quad
+import room
 
 TICK_US = 10000
 _RAD = pi / 180
@@ -105,7 +106,7 @@ def _quat(roll, pitch, yaw):
 class World:
     UP_PIN, DOWN_PIN, ACTION_PIN = 1, 2, 3
 
-    def __init__(self, link="espnow", seed=1, flight_mode=0, **glove_settings):
+    def __init__(self, link="espnow", seed=1, flight_mode=0, brake=False, **glove_settings):
         self.rng = Rng(seed)
         self.hand = Hand(self.rng)
         self.hw = fakehw.Hardware(self.rng, quad.DRONE)
@@ -117,6 +118,8 @@ class World:
         self.fw.glove_config.LINK = link
         self.fw.drone_config.LINK = link
         self.fw.drone_config.FLIGHT_MODE = flight_mode
+        self.fw.drone_config.OBSTACLE_BRAKE = brake
+        self.hw.tof.see = self._ahead
         for name in glove_settings:
             setattr(self.fw.glove_config, name, glove_settings[name])
         self.fw.glove_config.UP_PIN = self.UP_PIN
@@ -136,6 +139,10 @@ class World:
         if self.craft:
             self.craft.advance(us)
         self.air.ble_poll()
+
+    def _ahead(self):
+        craft = self.craft
+        return room.look(craft.pos, craft.q, self.fw.drone_config.BRAKE_SENSOR_UP_DEG) if craft else 1e9
 
     def tick(self):
         """One 10 ms period of both boards."""

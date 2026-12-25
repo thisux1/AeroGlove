@@ -10,6 +10,8 @@ World axes: x forward at take-off, y left, z up. Motors: FL, FR, RR, RL.
 
 from math import atan2, asin, cos, sin, sqrt, pi
 
+from room import FRONT
+
 G = 9.81
 SUBSTEP_US = 2500
 
@@ -25,7 +27,8 @@ MOTOR_TAU = 0.035
 TILT_AUTHORITY = 700.0  # rad/s^2 per unit of mix
 YAW_AUTHORITY = 90.0
 DRAG = 1.8
-ROOM = 4.0
+ROOM = 4.0  # taped on the floor: the drone does not cross it, except towards the window
+HARD_HIT = 0.8  # m/s into the wall that ends the flight
 CEILING = 3.0
 
 CAPACITY_AS = 0.4 * 3600  # the stock 400 mAh cell, in ampere-seconds
@@ -187,8 +190,12 @@ class DRONE:
             self.vel[i] += (acc[i] - DRAG * self.vel[i] * (1 if i < 2 else 0.2)) * dt
             self.pos[i] += self.vel[i] * dt
         for i in range(2):
-            if abs(self.pos[i]) > ROOM:
-                self.pos[i] = _clamp(self.pos[i], ROOM)
+            low, high = -ROOM, FRONT - 0.07 if i == 0 else ROOM
+            if not low <= self.pos[i] <= high:
+                if self.pos[i] > ROOM and self.vel[i] > HARD_HIT and i == 0:
+                    self.crashed = True
+                    self.state = IDLE
+                self.pos[i] = max(low, min(high, self.pos[i]))
                 self.vel[i] = 0.0
         if self.pos[2] <= 0:
             self._touch_ground()

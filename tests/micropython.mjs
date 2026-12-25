@@ -1,5 +1,6 @@
 // Runs the firmware on the real MicroPython interpreter (WebAssembly build):
-// boots each board from the flat file layout that gets flashed, then flies.
+// boots each board from the flat file layout that gets flashed, then flies. Names of parts
+// on the command line run only those: node tests/micropython.mjs boot flight
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript/micropython.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -40,17 +41,19 @@ assert hw.clock.us > 3000000
 ${expected}
 `
 
-for (const [name, expected] of [
-  ['glove', 'assert hw.air.sent > 150, hw.air.sent'],
-  ['drone', ''],
-]) {
-  console.log(`boot: ${name}`)
-  const mp = await board(name)
-  mp.FS.mkdir('/sim')
-  for (const file of ['fakehw.py', 'quad.py']) {
-    mp.FS.writeFile(`/sim/${file}`, readFileSync(`${root}/sim/${file}`, 'utf8'))
+async function bootBoards() {
+  for (const [name, expected] of [
+    ['glove', 'assert hw.air.sent > 150, hw.air.sent'],
+    ['drone', ''],
+  ]) {
+    console.log(`  ${name}`)
+    const mp = await board(name)
+    mp.FS.mkdir('/sim')
+    for (const file of ['fakehw.py', 'room.py', 'quad.py']) {
+      mp.FS.writeFile(`/sim/${file}`, readFileSync(`${root}/sim/${file}`, 'utf8'))
+    }
+    mp.runPython(boot(expected))
   }
-  mp.runPython(boot(expected))
 }
 
 // The web simulator loads exactly FILES, so a file missing from that list fails here.
@@ -64,40 +67,59 @@ async function simulator() {
   return mp
 }
 
-console.log('flight')
-;(await simulator()).runPython('import fly\nassert fly.main()')
-
-console.log('web bridge')
-const page = (await simulator()).pyimport('browser')
-page.start('espnow')
-const frame = action => JSON.parse(page.frame(1, 0, 0, 0, false, false, action))
-for (let i = 0; i < 200; i++) frame(false)
-const started = performance.now()
-for (let i = 0; i < 300; i++) frame(i < 10)
-const cost = (performance.now() - started) / 300
-console.log(`  ${cost.toFixed(2)} ms of work per 10 ms of flight`)
-if (frame(false).state !== 'flying') throw new Error('web bridge: the drone did not take off')
-if (cost > 8) throw new Error('web bridge: slower than real time')
-
-console.log('phone as the glove')
-const failures = []
-for (const options of [
-  { screenAngle: 0, elevation: 45 },
-  { screenAngle: 0, elevation: 5 },
-  { screenAngle: 90, elevation: 70 },
-  { screenAngle: 270, elevation: 85 },
-  { screenAngle: 0, elevation: 45, ios: true },
-  { screenAngle: 90, elevation: 70, ios: true },
-  { screenAngle: 270, elevation: 85, ios: true, orientation: false },
-  { screenAngle: 90, elevation: 50, gyro: false },
-]) {
-  try {
-    flyWithPhone(page, options)
-    console.log('  ok  ', JSON.stringify(options))
-  } catch (error) {
-    failures.push(error)
-    console.log('  FAIL', JSON.stringify(options), error.message)
-  }
+async function webBridge() {
+  const page = (await simulator()).pyimport('browser')
+  page.start('espnow')
+  const frame = action => JSON.parse(page.frame(1, 0, 0, 0, false, false, action))
+  for (let i = 0; i < 200; i++) frame(false)
+  const started = performance.now()
+  for (let i = 0; i < 300; i++) frame(i < 10)
+  const cost = (performance.now() - started) / 300
+  console.log(`  ${cost.toFixed(2)} ms of work per 10 ms of flight`)
+  if (frame(false).state !== 'flying') throw new Error('web bridge: the drone did not take off')
+  if (cost > 8) throw new Error('web bridge: slower than real time')
 }
-if (failures.length) process.exit(1)
-console.log(`  a lap through the hoops in ${flyLap(page).toFixed(1)} s`)
+
+async function phoneAsGlove() {
+  const page = (await simulator()).pyimport('browser')
+  const failures = []
+  for (const options of [
+    { screenAngle: 0, elevation: 45 },
+    { screenAngle: 0, elevation: 5 },
+    { screenAngle: 90, elevation: 70 },
+    { screenAngle: 270, elevation: 85 },
+    { screenAngle: 0, elevation: 45, ios: true },
+    { screenAngle: 90, elevation: 70, ios: true },
+    { screenAngle: 270, elevation: 85, ios: true, orientation: false },
+    { screenAngle: 90, elevation: 50, gyro: false },
+  ]) {
+    try {
+      flyWithPhone(page, options)
+      console.log('  ok  ', JSON.stringify(options))
+    } catch (error) {
+      failures.push(error)
+      console.log('  FAIL', JSON.stringify(options), error.message)
+    }
+  }
+  if (failures.length) throw new Error(`${failures.length} ways of holding the phone failed`)
+}
+
+async function lap() {
+  const page = (await simulator()).pyimport('browser')
+  console.log(`  a lap through the hoops in ${flyLap(page).toFixed(1)} s`)
+}
+
+const parts = {
+  boot: bootBoards,
+  flight: async () => (await simulator()).runPython('import fly\nassert fly.main()'),
+  bridge: webBridge,
+  phone: phoneAsGlove,
+  lap,
+}
+const wanted = process.argv.slice(2)
+const unknown = wanted.filter(name => !(name in parts))
+if (unknown.length) throw new Error(`no such part: ${unknown}; there are ${Object.keys(parts)}`)
+for (const name of wanted.length ? wanted : Object.keys(parts)) {
+  console.log(name)
+  await parts[name]()
+}
