@@ -26,22 +26,42 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
 ### ❯ simulator
 
 <div align="center">
-  <img src="./docs/simulator.webp" alt="The simulator: a hand tilts, the drone follows, the link is cut and the drone lands by itself" width="100%"/>
+  <img src="./docs/simulator.webp?v=2" alt="Immersive mode: a small drone flies through hoops in an attic, steered by tilting a phone" width="100%"/>
 </div>
 
 Fly without the hardware. The page runs this repository's own `.py` files, glove and
-receiver, on MicroPython compiled to WebAssembly. Only the sensor, the radio and the drone
-are simulated.
+receiver, on MicroPython compiled to WebAssembly.
+
+**On a phone, the phone is the glove.** In immersive mode its accelerometer and gyroscope
+are written into the registers of the simulated MPU-9250, and the firmware does the rest:
+calibration, Madgwick filter, gestures. Tilt to fly, jerk it upwards to take off, swipe to
+turn. Six hoops, one stopwatch.
 
 ```bash
-python -m http.server
-# open http://localhost:8000/sim/
+python sim/serve.py            # prints an address and a QR code for the phone
 ```
 
-Drag the hand or use `W` `A` `S` `D`. `Space` takes off and lands, `Q` and `E` turn the
-wrist, `R` and `F` change height, `G` flicks. On a phone served over HTTPS, the phone
-itself can be the glove. Then break something: lose packets, cut the link or unplug the
-sensor, and watch the failsafe.
+Browsers only open the motion sensors over HTTPS, so each run makes a self-signed
+certificate and the phone warns about it: go on to the site. Phone and computer have to be on the same Wi-Fi. It needs
+the `openssl` command; the QR code needs `qrencode`.
+
+**On a computer**, `python -m http.server` is enough: open <http://localhost:8000/sim/>.
+
+| Keys | |
+| :--- | :--- |
+| `W` `A` `S` `D`, or drag the hand | Tilt |
+| `Q` `E` | Turn |
+| `R` `F` | Climb, descend |
+| `Space` | Take off, land. Hold 1 s to cut the motors |
+| `G` | Flick |
+| `C` | Camera behind or on board, in immersive mode |
+
+<div align="center">
+  <img src="./docs/simulator-panel.webp" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
+</div>
+
+The side panel follows the signal from hand to radio to drone. Break it anywhere: unplug the
+sensor, lose packets, cut the link, and watch the failsafe.
 
 For the terminal, with no browser and no dependencies: `python sim/fly.py`.
 
@@ -177,8 +197,8 @@ the six faces of the module and saves `accel_cal.json` on the board:
 mpremote run controller/accel_calibrate.py
 ```
 
-**Neutral pose, automatic.** At every power-up, hold the hand level and still for one
-second. That pose becomes the centre.
+**Neutral pose, automatic.** At every power-up, hold the hand level and steady for one
+second. Normal tremor is fine. That pose becomes the centre.
 
 ---
 
@@ -239,7 +259,11 @@ drone/          receiver firmware, runs on the pyDrone
   receiver.py         command checks and failsafe
   espnow_rx.py · ble_nus_server.py         radios
 shared/         protocol.py, goes to both boards
-sim/            simulator: browser page, fake hardware, quadcopter
+sim/            simulator
+  serve.py            opens it to a phone over HTTPS
+  phone.js · cockpit.js     phone as the glove, immersive mode
+  scene.js · attic.js · course.js     drone, room, hoops
+  fakehw.py · quad.py · world.py      fake hardware and quadcopter
 tests/          CPython and MicroPython tests
 flash.py        copies the firmware to a board</code></pre>
 

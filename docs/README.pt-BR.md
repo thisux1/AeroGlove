@@ -26,22 +26,42 @@ lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroP
 ### ❯ simulador
 
 <div align="center">
-  <img src="./simulator.webp" alt="O simulador: a mão inclina, o drone acompanha, o link é cortado e o drone pousa sozinho" width="100%"/>
+  <img src="./simulator.webp?v=2" alt="Modo imersivo: um drone pequeno passa por aros num sótão, pilotado pela inclinação de um celular" width="100%"/>
 </div>
 
 Voe sem o hardware. A página roda os próprios arquivos `.py` deste repositório, luva e
-receptor, em MicroPython compilado para WebAssembly. Só o sensor, o rádio e o drone são
-simulados.
+receptor, em MicroPython compilado para WebAssembly.
+
+**No celular, o celular é a luva.** No modo imersivo, o acelerômetro e o giroscópio dele são
+escritos nos registradores do MPU-9250 simulado, e o firmware faz o resto: calibração, filtro
+Madgwick, gestos. Incline para voar, dê um tranco para cima para decolar, deslize para virar.
+Seis aros, um cronômetro.
 
 ```bash
-python -m http.server
-# abra http://localhost:8000/sim/
+python sim/serve.py            # mostra um endereço e um QR code para o celular
 ```
 
-Arraste a mão ou use `W` `A` `S` `D`. `Espaço` decola e pousa, `Q` e `E` giram o punho, `R`
-e `F` mudam a altura, `G` dá o tranco. Num celular, com a página servida por HTTPS, o
-próprio aparelho pode ser a luva. Depois quebre alguma coisa: perca pacotes, corte o link
-ou desconecte o sensor, e veja o failsafe agir.
+Os navegadores só liberam os sensores de movimento em HTTPS, então cada execução cria um
+certificado próprio e o celular avisa: siga para o site. Celular e computador precisam estar no mesmo
+Wi-Fi. É preciso ter o comando `openssl`; o QR code usa o `qrencode`.
+
+**No computador**, `python -m http.server` basta: abra <http://localhost:8000/sim/>.
+
+| Teclas | |
+| :--- | :--- |
+| `W` `A` `S` `D`, ou arrastar a mão | Inclinar |
+| `Q` `E` | Virar |
+| `R` `F` | Subir, descer |
+| `Espaço` | Decolar, pousar. Segurar 1 s corta os motores |
+| `G` | Tranco |
+| `C` | Câmera atrás ou a bordo, no modo imersivo |
+
+<div align="center">
+  <img src="./simulator-panel.webp" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
+</div>
+
+O painel lateral segue o sinal: mão, rádio, drone. Quebre onde quiser: desconecte o sensor,
+perca pacotes, corte o link, e veja o failsafe agir.
 
 No terminal, sem navegador e sem dependências: `python sim/fly.py`.
 
@@ -176,8 +196,8 @@ passa pelas seis faces do módulo e salva `accel_cal.json` na placa:
 mpremote run controller/accel_calibrate.py
 ```
 
-**Pose neutra, automática.** Sempre que ligar, deixe a mão nivelada e parada por um
-segundo. Essa pose vira o centro.
+**Pose neutra, automática.** Sempre que ligar, deixe a mão nivelada e firme por um segundo.
+O tremor normal não atrapalha. Essa pose vira o centro.
 
 ---
 
@@ -238,7 +258,11 @@ drone/          firmware do receptor, roda no pyDrone
   receiver.py         validação dos comandos e failsafe
   espnow_rx.py · ble_nus_server.py         rádios
 shared/         protocol.py, vai nas duas placas
-sim/            simulador: página, hardware falso, quadricóptero
+sim/            simulador
+  serve.py            abre para um celular por HTTPS
+  phone.js · cockpit.js     celular como luva, modo imersivo
+  scene.js · attic.js · course.js     drone, sala, aros
+  fakehw.py · quad.py · world.py      hardware falso e quadricóptero
 tests/          testes em CPython e MicroPython
 flash.py        copia o firmware para a placa</code></pre>
 

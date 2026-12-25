@@ -87,7 +87,7 @@ aside { overflow-y: auto; background: var(--surface); padding: 22px 24px 24px; }
 .station { position: relative; padding: 0 0 26px 24px; }
 /* The wire from one station to the next. It breaks where the signal does. */
 .station::before { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--sage); }
-.station:not(#drone-station)::after { content: ""; position: absolute; left: 4.5px; top: 22px; bottom: 1px; width: 2px; background: var(--sage); opacity: 0.55; }
+.station:has(+ .station)::after { content: ""; position: absolute; left: 4.5px; top: 22px; bottom: 1px; width: 2px; background: var(--sage); opacity: 0.55; }
 .station[data-flow="hold"]::after { background: repeating-linear-gradient(var(--warning) 0 8px, transparent 8px 13px); opacity: 1; }
 .station[data-flow="broken"]::after { background: repeating-linear-gradient(var(--critical) 0 4px, transparent 4px 14px); opacity: 1; }
 #drone-station[data-link="hold"]::before { background: var(--warning); }

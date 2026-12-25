@@ -5,7 +5,7 @@ Opens the simulator to a phone on the same Wi-Fi:
     python sim/serve.py
 
 Browsers only let a page read the motion sensors over HTTPS, so this makes a certificate
-for the occasion. Nobody signed it, and the phone will say so once: go on to the site.
+for the occasion. Nobody signed it, and the phone will say so: go on to the site.
 Needs the `openssl` command. If `qrencode` is there too, the address comes as a QR code.
 """
 
