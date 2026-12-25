@@ -2,7 +2,8 @@
 // box, instanced, so the whole room costs a handful of draw calls on a phone.
 import * as THREE from 'three'
 
-export const FLIGHT_AREA = 4 // the drone cannot leave this half-width, see ROOM in quad.py
+const FLIGHT_AREA = 4 // half the width between the tapes, see ROOM in quad.py
+// The walls and the roof are also in room.py, for the drone to see and to hit.
 const HALF_WIDTH = 6
 const KNEE_WALL = 1.6
 const RIDGE = 6.6
@@ -190,7 +191,7 @@ export function buildAttic(scene) {
   const middle = (WINDOW.bottom + WINDOW.top) / 2, tall = WINDOW.top - WINDOW.bottom
   for (const x of [-1.5, -0.5, 0.5, 1.5]) solid.add([x * WINDOW.width / 3, middle, FAR + 0.02], [Math.abs(x) > 1 ? 0.1 : 0.05, tall, 0.09], paint)
   for (const y of [WINDOW.bottom, middle, WINDOW.top]) solid.add([0, y, FAR + 0.02], [WINDOW.width + 0.1, y === middle ? 0.05 : 0.1, 0.09], paint)
-  solid.add([0, WINDOW.bottom - 0.06, FAR + 0.12], [WINDOW.width + 0.34, 0.04, 0.26], paint)
+  solid.add([0, WINDOW.bottom - 0.06, FAR + 0.04], [WINDOW.width + 0.34, 0.04, 0.1], paint)
   const view = new THREE.Mesh(new THREE.PlaneGeometry(WINDOW.width, tall), new THREE.MeshBasicMaterial({ map: dusk(), fog: false }))
   view.position.set(0, middle, FAR - 0.05)
   scene.add(view)
@@ -214,11 +215,9 @@ export function buildAttic(scene) {
 
 function tape() {
   const shape = new THREE.Shape()
+  // Open towards the window: there the wall is the limit.
   const e = FLIGHT_AREA + 0.12, i = e - 0.035
-  shape.moveTo(-e, -e).lineTo(e, -e).lineTo(e, e).lineTo(-e, e)
-  const hole = new THREE.Path()
-  hole.moveTo(-i, -i).lineTo(i, -i).lineTo(i, i).lineTo(-i, i)
-  shape.holes.push(hole)
+  shape.moveTo(-e, -e).lineTo(e, -e).lineTo(e, -FAR).lineTo(i, -FAR).lineTo(i, -i).lineTo(-i, -i).lineTo(-i, -FAR).lineTo(-e, -FAR)
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: '#cfc5b0', roughness: 0.9 }))
   mesh.rotation.x = -Math.PI / 2
   mesh.position.y = 0.004

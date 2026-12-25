@@ -13,6 +13,12 @@ export function setText(id, text) {
   if ($(id).textContent !== text) $(id).textContent = text
 }
 
+/** Volts, coloured by what the drone thinks of them rather than by thresholds of our own. */
+export function showBattery(id, drone) {
+  setText(id, drone ? `${drone.volts.toFixed(2)} V` : '–')
+  $(id).dataset.tone = drone?.empty ? 'critical' : drone?.low ? 'warning' : ''
+}
+
 export function createPanel(t) {
   const css = getComputedStyle(document.documentElement)
   const color = name => css.getPropertyValue(name).trim()
@@ -142,6 +148,10 @@ export function createPanel(t) {
       setText('height', `${s.pos[2].toFixed(2)} m`)
       setText('heading', `${Math.round(s.heading)}°`)
       setText('tilt', `${s.tilt.toFixed(0)}°`)
+      showBattery('battery', s.drone)
+      setText('ahead', s.drone?.ahead ? `${(s.drone.ahead / 100).toFixed(2)} m` : '–')
+      $('ahead').dataset.tone = s.drone?.braking ? 'warning' : ''
+      setText('heard', s.drone ? `${s.drone.volts.toFixed(2)} V, ${s.drone.height} cm` : '–')
       setText('linkState', t(`link_${s.link}`))
       $('hand-station').dataset.flow = unplugged ? 'broken' : 'ok'
       $('radio-station').dataset.flow = unplugged || s.link === 'lost' ? 'broken' : s.link

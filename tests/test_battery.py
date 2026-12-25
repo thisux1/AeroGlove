@@ -1,6 +1,8 @@
+import json
 import unittest
 
 import context  # noqa: F401
+import browser
 import protocol as p
 import quad
 from gestures import alert_on
@@ -112,6 +114,23 @@ class LowBattery(BatteryCase):
         world.craft.charge = 0.005
         world.run(20)
         self.assertTrue(world.craft.crashed)
+
+
+class Page(unittest.TestCase):
+    """What the simulator shows, through the same bridge."""
+
+    def frame(self, seconds=0.0, action=False):
+        return json.loads(browser.frame(max(1, round(seconds * 100)), 0, 0, 0, False, False, action))
+
+    def test_draining_warns_first_and_lands_later(self):
+        browser.start("espnow")
+        self.frame(2)
+        browser.drain()
+        self.frame(0.1, action=True)
+        warned = self.frame(15)
+        self.assertEqual((warned["state"], warned["drone"]["low"], warned["drone"]["empty"]), ("flying", True, False))
+        landed = self.frame(40)
+        self.assertEqual((landed["state"], landed["crashed"], landed["drone"]["empty"]), ("idle", False, True))
 
 
 class Alert(unittest.TestCase):

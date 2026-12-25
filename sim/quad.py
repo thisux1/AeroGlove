@@ -190,7 +190,7 @@ class DRONE:
             self.vel[i] += (acc[i] - DRAG * self.vel[i] * (1 if i < 2 else 0.2)) * dt
             self.pos[i] += self.vel[i] * dt
         for i in range(2):
-            low, high = -ROOM, FRONT - 0.07 if i == 0 else ROOM
+            low, high = -ROOM, FRONT - 0.12 if i == 0 else ROOM
             if not low <= self.pos[i] <= high:
                 if self.pos[i] > ROOM and self.vel[i] > HARD_HIT and i == 0:
                     self.crashed = True

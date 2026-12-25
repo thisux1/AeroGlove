@@ -98,7 +98,7 @@ h2 { font-size: 17px; font-weight: 620; line-height: 1.25; margin-bottom: 8px; }
 .row { display: flex; align-items: center; gap: 10px; min-height: 40px; color: var(--stone); }
 .row span { flex: 1; }
 .row input[type="range"] { width: 112px; }
-.row output { width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--bone); }
+.row output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--bone); }
 .row input[type="checkbox"] { width: 22px; height: 22px; }
 .row:has(input[type="checkbox"]) { cursor: pointer; }
 input { accent-color: var(--sage); }
@@ -129,12 +129,16 @@ dd { text-align: right; font-variant-numeric: tabular-nums; }
 #linkState { margin-bottom: 10px; color: var(--sage); }
 #drone-station[data-link="hold"] #linkState { color: var(--warning); }
 #drone-station[data-link="lost"] #linkState { color: var(--critical); }
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; margin: 14px 0 6px; }
+[data-tone="warning"] { color: var(--warning); }
+[data-tone="critical"] { color: var(--critical); }
 .facts div { display: flex; flex-direction: column-reverse; }
 .facts dt { font-size: 14px; }
 .facts dd { text-align: left; font-size: 20px; font-weight: 620; font-stretch: 88%; }
 
-#restart { width: 100%; justify-content: center; background: var(--raised); }
+#charge:not([data-tone="warning"], [data-tone="critical"]) { color: var(--bone); }
+.row + .full { margin-top: 8px; }
+aside .full { width: 100%; justify-content: center; background: var(--raised); }
 details { margin-top: 14px; color: var(--stone); }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 summary::before { content: "+"; width: 1.2em; color: var(--sage); }

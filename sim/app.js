@@ -2,7 +2,7 @@ import { loadMicroPython } from 'micropython'
 import { Cockpit, screenAngle } from './cockpit.js'
 import { Course, HOOPS } from './course.js'
 import { FILES } from './files.js'
-import { createPanel, setText } from './panel.js'
+import { createPanel, setText, showBattery } from './panel.js'
 import { PhoneImu } from './phone.js'
 import { createFlightView, createHandView } from './scene.js'
 import { createSound } from './sound.js'
@@ -114,7 +114,8 @@ async function boot() {
   mp.runPython('import sys\nsys.path[:] = ["/flash"]\nimport browser')
   const module = mp.pyimport('browser')
   return {
-    start: (link, flightMode) => module.start(link, flightMode),
+    start: (...args) => module.start(...args),
+    drain: () => module.drain(),
     frame: (...args) => JSON.parse(module.frame(...args)),
     motion: (...reading) => module.motion(...reading),
     flick: () => module.flick(),
@@ -133,8 +134,10 @@ function restart() {
   course.reset()
   flyingSince = null
   Object.assign(input, { roll: 0, pitch: 0, yaw: 0, swipe: 0 })
-  // The cockpit cameras turn with the drone, so "forward" has to turn with it too.
-  sim.start($('link').value, cockpit.on ? 1 : 0)
+  // The cockpit cameras turn with the drone, so "forward" has to turn with it too. So does
+  // the brake, which only looks ahead.
+  const brake = cockpit.on || $('brake').checked
+  sim.start($('link').value, cockpit.on || brake ? 1 : 0, brake)
   applyFaults()
 }
 
@@ -169,18 +172,22 @@ function hold(id, name, instead) {
   button.addEventListener('contextmenu', e => e.preventDefault())
 }
 
-function restartIfCrashed() {
-  if (!state?.crashed) return false
+/** The flight ended in a way that only new parts can fix. */
+const spent = s => s.crashed || (s.state === 'idle' && Boolean(s.drone?.empty))
+
+function restartIfSpent() {
+  if (!state || !spent(state)) return false
   restart()
   return true
 }
 
 function setupButtons() {
-  hold('action', 'action', restartIfCrashed)
+  hold('action', 'action', restartIfSpent)
   for (const name of ['up', 'down', 'left', 'right']) hold(name, name)
   $('flick').addEventListener('click', () => sim?.flick())
   $('restart').addEventListener('click', () => sim && restart())
-  $('link').addEventListener('change', () => sim && restart())
+  for (const id of ['link', 'brake']) $(id).addEventListener('change', () => sim && restart())
+  $('drain').addEventListener('click', () => sim?.drain())
   for (const id of ['loss', 'cut', 'unplug']) $(id).addEventListener('input', applyFaults)
   $('language').addEventListener('click', () => {
     language = language === 'pt' ? 'en' : 'pt'
@@ -266,7 +273,7 @@ function setupKeys() {
     if (e.repeat) return
     if (e.code === 'KeyG') sim?.flick()
     if (e.code === 'KeyC' && cockpit.on) switchCamera()
-    if (e.code === 'Space' && restartIfCrashed()) return
+    if (e.code === 'Space' && restartIfSpent()) return
     keys.add(e.code)
   })
   addEventListener('keyup', e => {
@@ -274,6 +281,12 @@ function setupKeys() {
     keys.delete(e.code)
   })
   addEventListener('blur', () => keys.clear())
+  // A control picked with the mouse gives the keyboard back, or Space would toggle it again.
+  for (const type of ['click', 'change']) {
+    document.querySelector('aside').addEventListener(type, e => {
+      if (e.target.matches('input:not(:focus-visible), select:not(:focus-visible)')) e.target.blur()
+    })
+  }
 }
 
 /** Roll, pitch and yaw of the hand for the next `dt` seconds. */
@@ -301,10 +314,13 @@ function advance(ticks, dt) {
     sensorSilent = silent
     applyFaults()
   }
-  const crashed = state?.crashed
+  const was = state
   state = sim.frame(ticks, ...readHand(dt),
     input.up || keys.has('KeyR'), input.down || keys.has('KeyF'), input.action || keys.has('Space'))
-  if (state.crashed && !crashed) buzz(120)
+  if (state.crashed && !was?.crashed) buzz(120)
+  // What a vibration motor on the glove's ALERT_PIN would do.
+  if (state.alert && !was?.alert) buzz(state.drone?.braking ? 40 : 100)
+  if (state.drone?.low && was?.drone && !was.drone.low) sound.chime([-5, -12])
   if (state.state === 'idle') flyingSince = null
   else flyingSince ??= performance.now()
 
@@ -334,7 +350,10 @@ function message(s) {
   if (!s.ready) return cockpit.on ? 'calibratingPhone' : 'calibrating'
   if (s.link === 'hold') return 'holding'
   if (s.link === 'lost') return s.state === 'idle' ? 'noLink' : 'failsafe'
+  if (s.drone?.empty) return s.state === 'idle' ? 'batteryChange' : 'batteryLanding'
   if (s.state === 'landing') return 'landing'
+  if (s.drone?.braking) return 'braking'
+  if (s.state === 'flying' && s.drone?.low) return 'batteryLow'
   if (s.state === 'flying') return cockpit.sensor === 'live' ? 'flyingPhone' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
   if (s.gloveFlying) return 'outOfSync'
   if (cockpit.sensor === 'live') return 'takeOffPhone'
@@ -358,12 +377,13 @@ function showStage(s) {
   const known = what.startsWith('flying') && performance.now() - flyingSince > HINT_MS
   document.querySelector('header').classList.toggle('quiet', known)
   document.body.classList.toggle('flying', flying)
-  setText('actionLabel', t(s.crashed ? 'again' : flying ? 'land' : 'takeOffButton'))
+  setText('actionLabel', t(s.crashed ? 'again' : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'))
   $('relevel').hidden = s.state !== 'idle'
 
   $('race').hidden = !flying
   setText('hoop', `${t('hoop')} ${course.next + 1}/${HOOPS.length}`)
   const elapsed = course.elapsed(s.t)
+  showBattery('charge', s.drone)
   setText('clock', elapsed === null ? '0.0 s' : `${elapsed.toFixed(1)} s`)
 
   const [rol, pit] = s.sent

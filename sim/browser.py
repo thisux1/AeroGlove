@@ -2,14 +2,35 @@
 
 import json
 
+from protocol import FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW, FLAG_BRAKING, FLAG_RANGER_FAULT
 from world import World
+
+ALERT_PIN = 4
 
 _world = None
 
 
-def start(link, flight_mode=0):
+def start(link, flight_mode=0, brake=False):
     global _world
-    _world = World(link, flight_mode=flight_mode)
+    _world = World(link, flight_mode=flight_mode, brake=brake, ALERT_PIN=ALERT_PIN)
+
+
+def describe(drone):
+    """The telemetry the glove heard, for JSON."""
+    if drone is None:
+        return None
+    flags = drone.flags or 0
+    return {
+        "volts": drone.battery_v,
+        "height": drone.height_cm,
+        "ahead": drone.range_cm,
+        "factory": drone.flags is None,
+        "airborne": drone.airborne,
+        "low": bool(flags & FLAG_BATTERY_LOW),
+        "empty": bool(flags & FLAG_BATTERY_EMPTY),
+        "braking": bool(flags & FLAG_BRAKING),
+        "blind": bool(flags & FLAG_RANGER_FAULT),
+    }
 
 
 def frame(ticks, roll, pitch, yaw, up, down, action):
@@ -32,6 +53,8 @@ def frame(ticks, roll, pitch, yaw, up, down, action):
         "action": c.action,
         "sent": [c.rol, c.pit, c.yaw, c.thr],
         "packet": "".join("%02x" % b for b in w.air.last_packet),
+        "drone": describe(glove.drone),
+        "alert": bool(w.hw.pins.levels.get(ALERT_PIN)),
         "link": w.receiver.link,
         "applied": list(w.receiver.sticks),
         "state": craft.state,
@@ -52,6 +75,11 @@ def motion(*imu):
 
 def flick():
     _world.hand.flick()
+
+
+def drain():
+    """Leave enough for the warning, and half a minute later for the landing."""
+    _world.craft.charge = min(_world.craft.charge, 0.13)
 
 
 def faults(loss, cut, imu_unplugged):
