@@ -8,6 +8,7 @@ the tests call that same method, so what they exercise is what runs on the board
 from math import sqrt, pi
 import time
 
+from flight_log import FlightLog
 import glove_config as cfg
 from gestures import ActionLogic, Debounce, FlickDetector, alert_on, shape
 from imu_madgwick import MadgwickAHRS
@@ -93,6 +94,8 @@ class Glove:
         self._last_us = None
         self._since_send_ms = 0
         self._ticks = 0
+        self._stepped_us = time.ticks_us()
+        self.log = make_log()
 
     @property
     def drone(self):
@@ -105,6 +108,9 @@ class Glove:
         now = time.ticks_us()
         self._ticks += 1
         self._housekeeping()
+        if self.log:
+            self.log.update(self, time.ticks_diff(now, self._stepped_us) // 1000)
+        self._stepped_us = now
 
         try:
             imu = self.sensor.read_imu()
@@ -253,6 +259,16 @@ class Glove:
 
 def _pressed(pin):
     return pin is not None and not pin.value()
+
+
+def make_log():
+    if not cfg.LOG_SECONDS:
+        return None
+    try:
+        return FlightLog(cfg.LOG_SECONDS)
+    except MemoryError:
+        print("no memory for the flight log: lower LOG_SECONDS")
+        return None
 
 
 def make_link():

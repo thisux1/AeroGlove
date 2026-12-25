@@ -3,6 +3,7 @@ export const FILES = [
   'shared/protocol.py',
   'controller/glove_config.py',
   'controller/gestures.py',
+  'controller/flight_log.py',
   'controller/imu_madgwick.py',
   'controller/mpu925x.py',
   'controller/bmp280_min.py',

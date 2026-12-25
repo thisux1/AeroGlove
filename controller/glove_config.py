@@ -37,3 +37,7 @@ CLIMB_PERCENT = 60
 # Quick upward flick with a level hand = take off / land, as in the first prototype.
 FLICK_ENABLED = True
 FLICK_G = 0.8
+
+# Every flight is written to flight-NNN.log a few seconds after landing, the last five are
+# kept, and flight_report.py explains them. Uses 135 bytes of memory per second; 0 turns it off.
+LOG_SECONDS = 400

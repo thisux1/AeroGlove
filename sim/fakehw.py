@@ -418,7 +418,7 @@ class Hardware:
     """One complete set of fakes, plus the loader that gives them to the firmware."""
 
     FIRMWARE = (
-        "protocol", "glove_config", "gestures", "imu_madgwick", "mpu925x", "bmp280_min", "gy91",
+        "protocol", "glove_config", "gestures", "flight_log", "imu_madgwick", "mpu925x", "bmp280_min", "gy91",
         "espnow_tx", "ble_nus_client", "glove",
         "drone_config", "battery", "brake", "vl53l1x", "espnow_rx", "ble_nus_server", "receiver",
     )

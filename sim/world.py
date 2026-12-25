@@ -120,6 +120,7 @@ class World:
         self.fw.drone_config.FLIGHT_MODE = flight_mode
         self.fw.drone_config.OBSTACLE_BRAKE = brake
         self.hw.tof.see = self._ahead
+        self.fw.glove_config.LOG_SECONDS = 0  # a simulated flight should leave no files behind
         for name in glove_settings:
             setattr(self.fw.glove_config, name, glove_settings[name])
         self.fw.glove_config.UP_PIN = self.UP_PIN
