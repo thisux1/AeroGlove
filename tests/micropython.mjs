@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
+import { flyWithPhone } from './phone.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -76,3 +77,25 @@ const cost = (performance.now() - started) / 300
 console.log(`  ${cost.toFixed(2)} ms of work per 10 ms of flight`)
 if (frame(false).state !== 'flying') throw new Error('web bridge: the drone did not take off')
 if (cost > 8) throw new Error('web bridge: slower than real time')
+
+console.log('phone as the glove')
+const failures = []
+for (const options of [
+  { screenAngle: 0, elevation: 45 },
+  { screenAngle: 0, elevation: 5 },
+  { screenAngle: 90, elevation: 70 },
+  { screenAngle: 270, elevation: 85 },
+  { screenAngle: 0, elevation: 45, ios: true },
+  { screenAngle: 90, elevation: 70, ios: true },
+  { screenAngle: 270, elevation: 85, ios: true, orientation: false },
+  { screenAngle: 90, elevation: 50, gyro: false },
+]) {
+  try {
+    flyWithPhone(page, options)
+    console.log('  ok  ', JSON.stringify(options))
+  } catch (error) {
+    failures.push(error)
+    console.log('  FAIL', JSON.stringify(options), error.message)
+  }
+}
+if (failures.length) process.exit(1)

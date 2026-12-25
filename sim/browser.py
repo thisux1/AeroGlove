@@ -7,9 +7,9 @@ from world import World
 _world = None
 
 
-def start(link):
+def start(link, flight_mode=0):
     global _world
-    _world = World(link)
+    _world = World(link, flight_mode=flight_mode)
 
 
 def frame(ticks, roll, pitch, yaw, up, down, action):
@@ -42,6 +42,11 @@ def frame(ticks, roll, pitch, yaw, up, down, action):
         "heading": w.heading,
         "tilt": w.tilt,
     })
+
+
+def motion(*imu):
+    """Feed the glove from a real sensor: accel in g, gyro in rad/s, in glove axes."""
+    _world.hand.raw = imu
 
 
 def flick():

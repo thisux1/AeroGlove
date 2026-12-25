@@ -48,11 +48,15 @@ class Hand:
         self._q = _quat(0.0, 0.0, 0.0)
         self._flick_us = None
         self._rng = rng
+        self.raw = None  # (ax, ay, az, gx, gy, gz) of a real sensor, used as it is
 
     def flick(self):
         self._flick_us = 0
 
     def advance(self, us):
+        if self.raw:
+            self.angles = [self.roll, self.pitch, self.yaw]
+            return
         dt = us / 1000000
         k = self.STIFFNESS
         for i, target in enumerate((self.roll, self.pitch, self.yaw)):
@@ -82,6 +86,9 @@ class Hand:
         return 0.0
 
     def sense(self, mpu):
+        if self.raw:
+            mpu.accel, mpu.gyro = self.raw[:3], self.raw[3:]
+            return
         noise = self._rng.noise
         mpu.accel = tuple(self.accel[i] + self.accel_offset[i] + noise(self.accel_noise) for i in range(3))
         mpu.gyro = tuple(self.gyro[i] + self.gyro_bias[i] + noise(self.gyro_noise) for i in range(3))
@@ -98,7 +105,7 @@ def _quat(roll, pitch, yaw):
 class World:
     UP_PIN, DOWN_PIN, ACTION_PIN = 1, 2, 3
 
-    def __init__(self, link="espnow", seed=1, **glove_settings):
+    def __init__(self, link="espnow", seed=1, flight_mode=0, **glove_settings):
         self.rng = Rng(seed)
         self.hand = Hand(self.rng)
         self.hw = fakehw.Hardware(self.rng, quad.DRONE)
@@ -109,6 +116,7 @@ class World:
         self.fw = self.hw.load()
         self.fw.glove_config.LINK = link
         self.fw.drone_config.LINK = link
+        self.fw.drone_config.FLIGHT_MODE = flight_mode
         for name in glove_settings:
             setattr(self.fw.glove_config, name, glove_settings[name])
         self.fw.glove_config.UP_PIN = self.UP_PIN

@@ -17,11 +17,16 @@ _DEG = 180 / pi
 
 
 class StillnessCalibration:
-    """Averages the IMU until it sees one full second without motion."""
+    """
+    Averages the IMU until it sees one full second without motion.
+
+    A hand in the air always trembles, by several degrees per second. That averages out,
+    so what counts is that both halves of the second agree, not that nothing moves.
+    """
 
     SAMPLES = 100
-    MAX_GYRO_SPREAD = 0.06  # rad/s
-    MAX_ACCEL_SPREAD = 0.08  # g
+    MAX_GYRO_SPREAD, MAX_GYRO_DRIFT = 0.35, 0.03  # rad/s
+    MAX_ACCEL_SPREAD, MAX_ACCEL_DRIFT = 0.2, 0.02  # g
 
     def __init__(self):
         self._restart()
@@ -43,11 +48,16 @@ class StillnessCalibration:
             if self._max[i] - self._min[i] > (self.MAX_ACCEL_SPREAD if i < 3 else self.MAX_GYRO_SPREAD):
                 self._restart()
                 return None
+        if self.n == self.SAMPLES // 2:
+            self._half = [s / self.n for s in self._sum]
         if self.n < self.SAMPLES:
             return None
         mean = [s / self.n for s in self._sum]
+        # The first half is as far from the overall mean as the second one, on the other side.
+        steady = all(2 * abs(mean[i] - self._half[i]) < (self.MAX_ACCEL_DRIFT if i < 3 else self.MAX_GYRO_DRIFT)
+                     for i in range(6))
         self._restart()
-        return mean
+        return mean if steady else None
 
 
 class Glove:

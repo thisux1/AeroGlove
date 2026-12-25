@@ -3,7 +3,7 @@ import os
 import random
 import tempfile
 import unittest
-from math import cos, degrees, radians, sin
+from math import cos, degrees, pi, radians, sin
 
 import context  # noqa: F401
 import fakehw
@@ -241,6 +241,24 @@ class Pilot(unittest.TestCase):
         world.run(2)
         self.assertTrue(world.glove.ready)
         self.assertAlmostEqual(world.glove.neutral[0], 5, delta=0.5)
+
+    def test_calibration_accepts_the_tremor_of_a_hand_in_the_air(self):
+        world = World()
+        bias = (0.02, -0.01, 0.015)
+        for i in range(250):
+            shake = 0.05 * sin(2 * pi * 9 * i / 100)
+            world.hand.gyro_bias = [b + shake for b in bias]
+            world.tick()
+        self.assertTrue(world.glove.ready)
+        for got, true in zip(world.glove.gyro_bias, bias):
+            self.assertAlmostEqual(got, true, delta=0.005)
+
+    def test_calibration_rejects_a_hand_that_is_slowly_tilting(self):
+        world = World()
+        for i in range(400):
+            world.hand.roll = -8 + i * 0.04  # 4 degrees per second, too smooth to look like motion
+            world.tick()
+        self.assertFalse(world.glove.ready)
 
     def test_rate_is_100_hz_even_when_the_work_takes_time(self):
         world = self.glove()
