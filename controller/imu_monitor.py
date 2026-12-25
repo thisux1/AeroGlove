@@ -19,6 +19,9 @@ class NoLink:
     def send(self, cmd, temp_c):
         pass
 
+    def receive(self):
+        return None
+
     def linked(self):
         return False
 

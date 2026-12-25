@@ -46,7 +46,6 @@ export class DroneRadio {
       this._heard(new Uint8Array(value.buffer, value.byteOffset, value.byteLength))
     await tx.startNotifications()
     if (!gatt.connected) throw new Error('disconnected during the handshake')
-    this._sticks = this._order = null // whatever was waiting belongs to the past
     this._rx = rx
     this.state = 'on'
   }
@@ -90,6 +89,7 @@ export class DroneRadio {
   async _pump() {
     if (this._busy) return
     this._busy = true
+    // Without a connection this empties the queue: what waited for it belongs to the past.
     for (let item = this._next(); item && this._rx; item = this._next()) {
       const orders = item.action > TAKE_OFF
       // Late sticks, and above all a late take-off, are worse than none. Landing never is.

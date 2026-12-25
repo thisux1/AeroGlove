@@ -56,6 +56,17 @@ class Braking(BrakeCase):
         self.assertGreater(nearest, 0.4)
         self.assertEqual((world.craft.state, world.craft.crashed), ("idle", False))
 
+    def test_acts_between_two_packets(self):
+        world = self.braked()
+        world.hand.pitch = 30
+        world.run(0.6)
+        self.assertGreater(world.receiver.sticks[1], 95)
+        world.glove_on = False
+        world.hw.tof.see = lambda: 0.5
+        world.run(0.12)
+        self.assertEqual(world.receiver.link, "ok")
+        self.assertLessEqual(world.receiver.sticks[1], 0)
+
     def test_leaves_the_other_directions_alone(self):
         world = self.braked()
         world.hand.pitch = 30

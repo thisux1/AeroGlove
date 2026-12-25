@@ -17,7 +17,7 @@ class FakeDrone {
       assert.equal(this.writing++, 0, 'two writes at the same time')
       await pause(this.delay)
       this.writing--
-      if (this.refuse > 0) {
+      if (this.refuse > 0 || !this.gatt.connected) {
         this.refuse--
         throw new DOMException('GATT operation failed', 'NetworkError')
       }
@@ -99,11 +99,11 @@ const cases = {
   async 'finds the drone again, without the packets of before'() {
     const { drone, radio, heard, send } = await connected()
     drone.delay = 60
-    send(1); send(2)
+    send(1, LAND)
     drone.away = 1
     drone.drop()
     assert.equal(radio.state, 'lost')
-    send(3, LAND)
+    send(3)
     await pause(700)
     assert.equal(radio.state, 'on')
     drone.written.length = 0

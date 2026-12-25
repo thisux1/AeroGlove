@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FOLDERS = {"glove": ("shared", "controller"), "drone": ("shared", "drone")}
-RUN_FROM_COMPUTER = {"imu_monitor.py", "accel_calibrate.py"}
+RUN_FROM_COMPUTER = {"imu_monitor.py", "accel_calibrate.py", "drone_monitor.py"}
 
 
 def files(board):

@@ -110,7 +110,12 @@ class BackChannel(FlightCase):
         for link in LINKS:
             with self.subTest(link=link):
                 world = self.hovering(link)
+                before = world.glove.drone
+                self.assertTrue(before.airborne)
+                world.glove.link.receive = lambda before=before: before  # a slow radio
                 world.tap(World.ACTION_PIN)
+                world.run(0.5)
+                del world.glove.link.receive
                 world.run(5)
                 world.tap(World.ACTION_PIN)
                 world.run(2)
