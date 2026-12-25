@@ -90,6 +90,7 @@ aside { overflow-y: auto; background: var(--surface); padding: 22px 24px 24px; }
 .station:has(+ .station)::after { content: ""; position: absolute; left: 4.5px; top: 22px; bottom: 1px; width: 2px; background: var(--sage); opacity: 0.55; }
 .station[data-flow="hold"]::after { background: repeating-linear-gradient(var(--warning) 0 8px, transparent 8px 13px); opacity: 1; }
 .station[data-flow="broken"]::after { background: repeating-linear-gradient(var(--critical) 0 4px, transparent 4px 14px); opacity: 1; }
+.station[data-fault]::before { background: var(--critical); }
 #drone-station[data-link="hold"]::before { background: var(--warning); }
 #drone-station[data-link="lost"]::before { background: var(--critical); }
 h2 { font-size: 17px; font-weight: 620; line-height: 1.25; margin-bottom: 8px; }

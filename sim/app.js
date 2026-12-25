@@ -33,6 +33,7 @@ let sim = null
 let flight = null
 let flyingSince = null
 let sensorSilent = false
+let turnedInFlight = false
 
 const t = key => TEXT[language][key]
 const imu = new PhoneImu()
@@ -41,8 +42,15 @@ const sound = createSound()
 const panel = createPanel(t)
 const cockpit = new Cockpit({
   imu,
-  changed: level,
+  ready: level,
+  // iPhones cannot lock the rotation, and tilting to steer can set it off. The hand has not
+  // changed its grip, so the flight goes on, and the new way up is levelled after landing.
+  turned: () => {
+    if (state && state.state !== 'idle') turnedInFlight = true
+    else level()
+  },
   left: () => {
+    turnedInFlight = false
     flight?.setMode('free')
     sound.enable(soundOn)
     if (sim) restart()
@@ -53,6 +61,7 @@ const settling = () => cockpit.starting || (cockpit.sensor === 'live' && !imu.re
 
 /** Take the current way of holding the phone as neutral, and start over from there. */
 function level() {
+  turnedInFlight = false
   flight?.setMode(camera)
   if (cockpit.sensor === 'live') imu.settle(screenAngle())
   if (sim) restart()
@@ -328,7 +337,9 @@ function message(s) {
   if (s.state === 'landing') return 'landing'
   if (s.state === 'flying') return cockpit.sensor === 'live' ? 'flyingPhone' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
   if (s.gloveFlying) return 'outOfSync'
-  return cockpit.sensor === 'live' ? 'takeOffPhone' : 'takeOff'
+  if (cockpit.sensor === 'live') return 'takeOffPhone'
+  if (cockpit.on) return touch ? 'takeOffTap' : 'takeOffKeys'
+  return 'takeOff'
 }
 
 function note() {
@@ -397,6 +408,7 @@ async function main() {
       if (ticks > 0) {
         advance(ticks, dt)
         panel.record(state)
+        if (turnedInFlight && state.state === 'idle' && !state.crashed) level()
       }
     }
     if (state) {

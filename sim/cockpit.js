@@ -10,15 +10,15 @@ export const screenAngle = () => screen.orientation?.angle ?? (window.orientatio
 
 export class Cockpit {
   /**
-   * `changed` is called when the pilot has to hold the phone still again, and `left` when
-   * the mode ends, whichever way it does.
+   * `ready` is called once it is known whether there is a sensor, `turned` when the screen
+   * rotates, and `left` when the mode ends, whichever way it does.
    */
-  constructor({ imu, changed, left }) {
+  constructor({ imu, ready, turned, left }) {
     this.on = false
     this.sensor = null // 'live', or why there is none: 'insecure', 'denied', 'missing'
     this.starting = false
     this._imu = imu
-    this._changed = changed
+    this._ready = ready
     this._left = left
     this._awake = null
     this._motion = e => imu.onMotion(e, performance.now())
@@ -31,9 +31,9 @@ export class Cockpit {
     document.addEventListener('visibilitychange', () => {
       if (this.on && !document.hidden) this._keepAwake()
     })
-    const turned = () => { if (this.on && !this.starting) this._changed() }
-    if (screen.orientation) screen.orientation.addEventListener('change', turned)
-    else addEventListener('orientationchange', turned)
+    const rotated = () => { if (this.on && !this.starting) turned() }
+    if (screen.orientation) screen.orientation.addEventListener('change', rotated)
+    else addEventListener('orientationchange', rotated)
   }
 
   /** Call from a tap: permission, full screen and sound all depend on one. */
@@ -50,7 +50,7 @@ export class Cockpit {
     if (!this.on) return
     this.sensor = sensor
     this.starting = false
-    this._changed()
+    this._ready()
   }
 
   leave() {

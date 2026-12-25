@@ -146,6 +146,8 @@ export function createPanel(t) {
       $('hand-station').dataset.flow = unplugged ? 'broken' : 'ok'
       $('radio-station').dataset.flow = unplugged || s.link === 'lost' ? 'broken' : s.link
       $('drone-station').dataset.link = s.link
+      $('hand-station').toggleAttribute('data-fault', unplugged)
+      $('radio-station').toggleAttribute('data-fault', !unplugged && s.link === 'lost')
       ;[...$('sticks').children].forEach((row, i) => {
         const value = s.applied[i]
         const bar = row.querySelector('i')
