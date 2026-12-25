@@ -367,14 +367,20 @@ sim/            simulator
   phone.js · cockpit.js     phone as the glove, immersive mode
   glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
-  scene.js · attic.js · course.js     drone, room, hoops
+  scene.js · model.js · air.js        cameras and light, drone and glove, dust
+  attic.js · solids.js · interior.js · course.js      room and hoops
   fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
 pair/ · functions/     introduce the phone to the screen, on Cloudflare
 tests/          CPython and MicroPython tests
 docs/           first flight checklist, Portuguese README
 flash.py        copies the firmware to a board
 flight_report.py     explains recorded flights
-publish.py      puts the simulator on Cloudflare</code></pre>
+publish.py      puts the simulator on Cloudflare
+tools/bake.mjs  works out the light of the room, saved as sim/light.webp</code></pre>
+
+The light of the attic is worked out ahead of time. After changing `sim/attic.js`,
+`sim/solids.js` or `sim/course.js`, run `npm ci` once and `node tools/bake.mjs`, which needs
+ImageMagick and takes a few minutes. `npm test` complains when the picture is of another room.
 
 ---
 
@@ -384,6 +390,8 @@ publish.py      puts the simulator on Cloudflare</code></pre>
   and Bluetooth packet format
 - VL53L1X start-up sequence: ST's Ultra Lite Driver, through
   [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
+- Wood ([Coated Pine](https://polyhaven.com/a/coated_pine)) and the view from the window
+  ([Belvedere](https://polyhaven.com/a/belvedere)): Poly Haven, CC0
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
   inertial/magnetic sensor arrays*
 

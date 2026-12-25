@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
+import { testAttic } from './attic.mjs'
 import { testBluetooth } from './bluetooth.mjs'
 import './course.mjs'
 import { testLink } from './link.mjs'
@@ -140,6 +141,7 @@ const parts = {
     flyFromAfar((await simulator()).pyimport('browser'))
   },
   link: testLink,
+  attic: async () => testAttic((await simulator()).pyimport('room')),
 }
 const wanted = process.argv.slice(2)
 const unknown = wanted.filter(name => !(name in parts))

@@ -455,7 +455,7 @@ async function main() {
   flight = createFlightView($('flight'))
   if (cockpit.on) flight.setMode(camera)
   const hand = createHandView($('hand'))
-  sim = await boot()
+  ;[sim] = await Promise.all([boot(), flight.ready])
   restart()
 
   let last = performance.now()

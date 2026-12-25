@@ -367,14 +367,20 @@ sim/            simulador
   phone.js · cockpit.js     celular como luva, modo imersivo
   glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
-  scene.js · attic.js · course.js     drone, sala, aros
+  scene.js · model.js · air.js        câmeras e luz, drone e luva, poeira
+  attic.js · solids.js · interior.js · course.js      sala e aros
   fakehw.py · quad.py · room.py · world.py      hardware falso, quadricóptero, paredes
 pair/ · functions/     apresentam o celular à tela, no Cloudflare
 tests/          testes em CPython e MicroPython
 docs/           roteiro do primeiro voo, este README
 flash.py        copia o firmware para a placa
 flight_report.py     explica os voos gravados
-publish.py      publica o simulador no Cloudflare</code></pre>
+publish.py      publica o simulador no Cloudflare
+tools/bake.mjs  calcula a luz da sala, salva em sim/light.webp</code></pre>
+
+A luz do sótão é calculada antes. Depois de mudar `sim/attic.js`, `sim/solids.js` ou
+`sim/course.js`, rode `npm ci` uma vez e `node tools/bake.mjs`, que precisa do ImageMagick e
+leva alguns minutos. O `npm test` avisa quando a imagem é de outra sala.
 
 ---
 
@@ -382,6 +388,8 @@ publish.py      publica o simulador no Cloudflare</code></pre>
 
 - [pyDrone](https://github.com/01studio-lab/pyDrone), 01Studio: aeronave, controlador de voo
   e formato do pacote Bluetooth
+- Madeira ([Coated Pine](https://polyhaven.com/a/coated_pine)) e vista da janela
+  ([Belvedere](https://polyhaven.com/a/belvedere)): Poly Haven, CC0
 - Sequência de partida do VL53L1X: Ultra Lite Driver da ST, pelo
   [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
