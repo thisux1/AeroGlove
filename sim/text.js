@@ -92,6 +92,30 @@ export const TEXT = {
     link_ok: 'Obeying the glove',
     link_hold: 'Silent for 0.2 s: hovering',
     link_lost: 'No glove',
+    pilotTitle: 'AeroGlove: fly the real drone',
+    connect: 'Connect',
+    fly: 'Fly',
+    heightShort: 'Height',
+    gentle: 'Response: gentle',
+    agile: 'Response: agile',
+    download: 'Save the flight log',
+    train: 'Practise in the simulator',
+    firstFlight: 'First flight checklist',
+    realDrone: 'Fly a real pyDrone with this phone',
+    connectFirst: 'Switch the drone on and connect.',
+    connecting: 'Connecting…',
+    connectFailed: 'Could not connect. Try again closer to the drone.',
+    noBluetooth: 'This browser cannot reach the drone. Use Chrome on Android.',
+    bluetoothInsecure: 'Bluetooth needs HTTPS: see sim/serve.py.',
+    waitingDrone: 'Connected. Waiting for the drone to answer.',
+    factoryDrone: 'AeroGlove did not answer.',
+    note_factoryDrone: 'Copy drone/ to this drone first. The factory program does not land when the phone goes silent.',
+    lowReady: 'Battery low. Better change it before flying.',
+    droneReady: 'Drone ready.',
+    droneUp: 'The drone is in the air.',
+    reconnecting: 'Looking for the drone again…',
+    lostDrone: 'Out of reach. The drone lands by itself.',
+    noSensor: 'Without the motion sensor there is no flying.',
     about: 'Glove and receiver run the repository’s own .py files on MicroPython. Sensor, radio and drone physics are simulated and only approximate a real pyDrone.',
     source: 'Source code',
   },
@@ -188,7 +212,43 @@ export const TEXT = {
     link_ok: 'Obedecendo à luva',
     link_hold: 'Mudo há 0,2 s: pairando',
     link_lost: 'Sem luva',
+    pilotTitle: 'AeroGlove: pilotar o drone real',
+    connect: 'Conectar',
+    fly: 'Pilotar',
+    heightShort: 'Altura',
+    gentle: 'Resposta: suave',
+    agile: 'Resposta: ágil',
+    download: 'Salvar o registro do voo',
+    train: 'Treinar no simulador',
+    firstFlight: 'Roteiro do primeiro voo',
+    realDrone: 'Pilotar um pyDrone real com este celular',
+    connectFirst: 'Ligue o drone e conecte.',
+    connecting: 'Conectando…',
+    connectFailed: 'Não conectou. Tente de novo mais perto do drone.',
+    noBluetooth: 'Este navegador não alcança o drone. Use o Chrome no Android.',
+    bluetoothInsecure: 'O Bluetooth exige HTTPS: veja sim/serve.py.',
+    waitingDrone: 'Conectado. Esperando o drone responder.',
+    factoryDrone: 'O AeroGlove não respondeu.',
+    note_factoryDrone: 'Copie a pasta drone/ para este drone antes. O programa de fábrica não pousa se o celular emudecer.',
+    lowReady: 'Bateria fraca. Melhor trocar antes de voar.',
+    droneReady: 'Drone pronto.',
+    droneUp: 'O drone está no ar.',
+    reconnecting: 'Procurando o drone de novo…',
+    lostDrone: 'Fora de alcance. O drone pousa sozinho.',
+    noSensor: 'Sem o sensor de movimento não dá para pilotar.',
     about: 'Luva e receptor rodam os próprios arquivos .py do repositório em MicroPython. Sensor, rádio e física do drone são simulados e só se aproximam de um pyDrone real.',
     source: 'Código-fonte',
   },
+}
+
+export const browserLanguage = () => (navigator.language || 'en').startsWith('pt') ? 'pt' : 'en'
+
+/** Fill in every element marked with data-t (text) or data-t-label (accessible name). */
+export function translatePage(language, title) {
+  const t = TEXT[language]
+  document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en'
+  document.title = t[title]
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t[el.dataset.t]
+  for (const el of document.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', t[el.dataset.tLabel])
+  document.getElementById('language').textContent = t.otherLanguage
 }

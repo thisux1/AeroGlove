@@ -106,6 +106,10 @@ class ActionLogic:
         if self._quiet_ms >= self.SETTLE_MS and not self._was_pressed:
             self.flying = True
 
+    def land(self):
+        if self.flying:
+            self._emit(ACTION_LAND)
+
     def _emit(self, action):
         self._action = action
         self._burst_ms = self.BURST_MS

@@ -24,4 +24,5 @@ export const FILES = [
   'sim/world.py',
   'sim/fly.py',
   'sim/browser.py',
+  'sim/pilot.py',
 ]

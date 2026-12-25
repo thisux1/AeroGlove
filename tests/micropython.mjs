@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
+import { testBluetooth } from './bluetooth.mjs'
 import './course.mjs'
 import { flyLap, flyWithPhone } from './phone.mjs'
 
@@ -109,12 +110,29 @@ async function lap() {
   console.log(`  a lap through the hoops in ${flyLap(page).toFixed(1)} s`)
 }
 
+// The same file the pilot page runs, on the interpreter it runs on.
+async function pilotPage() {
+  const pilot = (await simulator()).pyimport('pilot')
+  pilot.boot()
+  pilot.motion(0, 0, 1, 0, 0, 0)
+  const frame = action => JSON.parse(pilot.frame(1, true, false, false, action))
+  for (let i = 0; i < 200; i++) frame(false)
+  pilot.hear('80'.repeat(18) + 'a000')
+  frame(false)
+  for (let i = 0; i < 40; i++) frame(i < 10)
+  const { ready, gloveFlying, packet, drone } = frame(false)
+  if (!ready || !gloveFlying || drone?.factory !== false) throw new Error('pilot page: no take-off')
+  if (!/^[0-9a-f]{16}$/.test(packet)) throw new Error(`pilot page: packet ${packet}`)
+}
+
 const parts = {
   boot: bootBoards,
   flight: async () => (await simulator()).runPython('import fly\nassert fly.main()'),
   bridge: webBridge,
   phone: phoneAsGlove,
   lap,
+  pilot: pilotPage,
+  bluetooth: testBluetooth,
 }
 const wanted = process.argv.slice(2)
 const unknown = wanted.filter(name => !(name in parts))

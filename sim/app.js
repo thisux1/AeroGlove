@@ -1,31 +1,29 @@
-import { loadMicroPython } from 'micropython'
 import { Cockpit, screenAngle } from './cockpit.js'
+import { clamp, holdButton, Swipe, WRIST_SPEED } from './controls.js'
 import { Course, HOOPS } from './course.js'
-import { FILES } from './files.js'
+import { loadFirmware } from './firmware.js'
 import { createPanel, setText, showBattery } from './panel.js'
 import { PhoneImu } from './phone.js'
 import { createFlightView, createHandView } from './scene.js'
 import { createSound } from './sound.js'
-import { TEXT } from './text.js'
+import { browserLanguage, TEXT, translatePage } from './text.js'
 
 const $ = id => document.getElementById(id)
 const TICK = 0.01
 const MAX_TILT = 35
 const KEY_TILT = 22
-const WRIST_SPEED = 110 // degrees per second while a wrist button is held
-const SWIPE_DEG = 0.35 // of wrist per pixel dragged
 const HINT_MS = 6000
-const MIN_PRESS_MS = 70 // a quick tap still has to outlast the firmware's debounce
 
 const touch = matchMedia('(pointer: coarse)').matches
-const input = { roll: 0, pitch: 0, yaw: 0, up: false, down: false, action: false, left: false, right: false, swipe: 0 }
+const input = { roll: 0, pitch: 0, yaw: 0, up: false, down: false, action: false, left: false, right: false }
+const swipe = new Swipe()
 const keys = new Set()
 const store = {
   get: key => { try { return JSON.parse(localStorage.getItem(`aeroglove.${key}`)) } catch { return null } },
   set: (key, value) => { try { localStorage.setItem(`aeroglove.${key}`, JSON.stringify(value)) } catch { /* private window */ } },
 }
 
-let language = (navigator.language || 'en').startsWith('pt') ? 'pt' : 'en'
+let language = browserLanguage()
 let camera = 'chase'
 let soundOn = store.get('sound') ?? false
 let state = null
@@ -68,11 +66,7 @@ function level() {
 }
 
 function translate() {
-  document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en'
-  document.title = t('title')
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
-  for (const el of document.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', t(el.dataset.tLabel))
-  $('language').textContent = t('otherLanguage')
+  translatePage(language, 'title')
   $('immerseHint').textContent = t(touch ? 'immerseTouch' : 'immerseKeys')
   showCamera()
   showSound()
@@ -103,23 +97,14 @@ function print(line) {
 }
 
 async function boot() {
-  const mp = await loadMicroPython({ heapsize: 4 * 1024 * 1024, stdout: print })
-  const sources = await Promise.all(FILES.map(async file => {
-    const response = await fetch(`../${file}`)
-    if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
-    return response.text()
-  }))
-  mp.FS.mkdir('/flash')
-  FILES.forEach((file, i) => mp.FS.writeFile(`/flash/${file.split('/').pop()}`, sources[i]))
-  mp.runPython('import sys\nsys.path[:] = ["/flash"]\nimport browser')
-  const module = mp.pyimport('browser')
+  const { python } = await loadFirmware('browser', print)
   return {
-    start: (...args) => module.start(...args),
-    drain: () => module.drain(),
-    frame: (...args) => JSON.parse(module.frame(...args)),
-    motion: (...reading) => module.motion(...reading),
-    flick: () => module.flick(),
-    faults: (...args) => module.faults(...args),
+    start: (...args) => python.start(...args),
+    drain: () => python.drain(),
+    frame: (...args) => JSON.parse(python.frame(...args)),
+    motion: (...reading) => python.motion(...reading),
+    flick: () => python.flick(),
+    faults: (...args) => python.faults(...args),
   }
 }
 
@@ -133,7 +118,8 @@ function restart() {
   panel.clear()
   course.reset()
   flyingSince = null
-  Object.assign(input, { roll: 0, pitch: 0, yaw: 0, swipe: 0 })
+  Object.assign(input, { roll: 0, pitch: 0, yaw: 0 })
+  swipe.reset()
   // The cockpit cameras turn with the drone, so "forward" has to turn with it too. So does
   // the brake, which only looks ahead.
   const brake = cockpit.on || $('brake').checked
@@ -143,34 +129,7 @@ function restart() {
 
 // ---------------------------------------------------------------- Input
 
-function hold(id, name, instead) {
-  const button = $(id)
-  let pressedAt = 0
-  let release = 0
-  const apply = on => {
-    input[name] = on
-    button.classList.toggle('held', on)
-  }
-  const set = on => {
-    if (on === (input[name] && !release)) return
-    clearTimeout(release)
-    release = 0
-    const left = pressedAt + MIN_PRESS_MS - performance.now()
-    if (on) pressedAt = performance.now()
-    if (on || left <= 0) apply(on)
-    else release = setTimeout(() => { release = 0; apply(false) }, left)
-  }
-  button.addEventListener('pointerdown', e => {
-    if (instead?.()) return
-    button.setPointerCapture(e.pointerId)
-    set(true)
-  })
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => set(false))
-  button.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat && !instead?.()) set(true) })
-  button.addEventListener('keyup', e => { if (e.key === 'Enter') set(false) })
-  button.addEventListener('blur', () => set(false))
-  button.addEventListener('contextmenu', e => e.preventDefault())
-}
+const hold = (id, name, instead) => holdButton($(id), on => { input[name] = on }, instead)
 
 /** The flight ended in a way that only new parts can fix. */
 const spent = s => s.crashed || (s.state === 'idle' && Boolean(s.drone?.empty))
@@ -217,8 +176,6 @@ function switchCamera() {
   showCamera()
 }
 
-const clamp = v => Math.max(-1, Math.min(1, v))
-
 function setupPad() {
   const pad = $('pad')
   const drag = e => {
@@ -250,7 +207,7 @@ function setupSwipe() {
       input.roll = MAX_TILT * clamp((e.clientX - drag.x) / 90)
       input.pitch = MAX_TILT * clamp((drag.y - e.clientY) / 90)
     } else {
-      input.swipe -= (e.clientX - drag.x) * SWIPE_DEG
+      swipe.drag(e.clientX - drag.x)
       drag.x = e.clientX
     }
   })
@@ -294,10 +251,7 @@ function readHand(dt) {
   const on = (...codes) => codes.some(c => keys.has(c)) ? 1 : 0
   const right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')
   const forward = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
-  // A swipe is paid out as a wrist turn the firmware can follow, not as a jump.
-  const swipe = Math.max(-WRIST_SPEED, Math.min(WRIST_SPEED, input.swipe * 12))
-  input.swipe -= swipe * dt
-  const turn = swipe + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
+  const turn = swipe.turn(dt) + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
 
   if (cockpit.sensor === 'live') {
     const hand = imu.read(dt, turn)

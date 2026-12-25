@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171614">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>AeroGlove</title>
+  <meta name="description" content="Fly a real 01Studio pyDrone by tilting your phone, over Bluetooth.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23171614'/><path d='M9 9l14 14M23 9L9 23' stroke='%23ece6d8' stroke-width='2.5'/><g fill='%239fb894'><circle cx='9' cy='9' r='4'/><circle cx='23' cy='9' r='4'/></g><g fill='%23a9a294'><circle cx='9' cy='23' r='4'/><circle cx='23' cy='23' r='4'/></g></svg>">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="pilot.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "micropython": "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.29.0-6/micropython.mjs"
+    }
+  }
+  </script>
+  <script type="module" src="pilot.js"></script>
+</head>
+<body>
+  <main class="stage">
+    <nav>
+      <button id="leave" class="cockpit" data-t="leave"></button>
+      <span class="gap"></span>
+      <button id="relevel" class="cockpit" data-t="relevel"></button>
+      <button id="language"></button>
+    </nav>
+    <header>
+      <h1>AeroGlove</h1>
+      <p id="message" role="status" data-t="loading"></p>
+      <p id="note" hidden></p>
+    </header>
+    <dl id="gauges" hidden>
+      <div><dt data-t="battery"></dt><dd id="battery"></dd></div>
+      <div><dt data-t="heightShort"></dt><dd id="height"></dd></div>
+      <div id="aheadGauge" hidden><dt data-t="ahead"></dt><dd id="ahead"></dd></div>
+    </dl>
+
+    <div id="ground">
+      <button id="start" class="primary" disabled><span id="startLabel" data-t="connect"></span></button>
+      <button id="response"></button>
+      <a id="log" hidden data-t="download"></a>
+      <p><a href="./" data-t="train"></a><a id="checklist" data-t="firstFlight"></a></p>
+    </div>
+
+    <div id="swipe" class="cockpit"></div>
+    <div id="level" class="cockpit" aria-hidden="true"><i></i></div>
+    <div class="buttons cockpit">
+      <button id="up"><span data-t="up"></span></button>
+      <button id="down"><span data-t="down"></span></button>
+      <button id="action"><span><span id="actionLabel"></span><small data-t="actionHold"></small></span></button>
+    </div>
+  </main>
+</body>
+</html>
