@@ -1,0 +1,250 @@
+"""
+Glove firmware: IMU -> attitude -> sticks and actions -> radio.
+
+All the logic is in Glove.step(), called RATE_HZ times per second. The simulator and
+the tests call that same method, so what they exercise is what runs on the board.
+"""
+
+from math import sqrt, pi
+import time
+
+import glove_config as cfg
+from gestures import ActionLogic, Debounce, FlickDetector, shape
+from imu_madgwick import MadgwickAHRS
+from protocol import Command
+
+_DEG = 180 / pi
+
+
+class StillnessCalibration:
+    """Averages the IMU until it sees one full second without motion."""
+
+    SAMPLES = 100
+    MAX_GYRO_SPREAD = 0.06  # rad/s
+    MAX_ACCEL_SPREAD = 0.08  # g
+
+    def __init__(self):
+        self._restart()
+
+    def _restart(self):
+        self.n = 0
+        self._sum = [0.0] * 6
+        self._min = [1e9] * 6
+        self._max = [-1e9] * 6
+
+    def add(self, imu):
+        """Return the six averages once done, otherwise None."""
+        self.n += 1
+        for i in range(6):
+            v = imu[i]
+            self._sum[i] += v
+            self._min[i] = min(self._min[i], v)
+            self._max[i] = max(self._max[i], v)
+            if self._max[i] - self._min[i] > (self.MAX_ACCEL_SPREAD if i < 3 else self.MAX_GYRO_SPREAD):
+                self._restart()
+                return None
+        if self.n < self.SAMPLES:
+            return None
+        mean = [s / self.n for s in self._sum]
+        self._restart()
+        return mean
+
+
+class Glove:
+    # Take-off, and the neutral pose itself, need a hand roughly level.
+    LEVEL_DEG = 20.0
+    MAX_GAP_S = 0.1
+
+    def __init__(self, sensor, link, up=None, down=None, action=None, led=None):
+        self.sensor = sensor
+        self.link = link
+        self._up, self._down, self._action, self._led = up, down, action, led
+
+        self.fuser = MadgwickAHRS(cfg.BETA)
+        self.logic = ActionLogic()
+        self.flick = FlickDetector(cfg.FLICK_G)
+        self._button = Debounce()
+        self._calibration = StillnessCalibration()
+
+        self.ready = False
+        self.gyro_bias = (0.0, 0.0, 0.0)
+        self.neutral = (0.0, 0.0)
+        self.roll_deg = 0.0
+        self.pitch_deg = 0.0
+        self.command = Command()
+        self.temp_c = 0.0
+        self.imu_errors = 0
+        self._error_streak = 0
+        self._period_us = 1000000 // cfg.RATE_HZ
+        self._last_us = None
+        self._since_send_ms = 0
+        self._ticks = 0
+
+    def step(self):
+        now = time.ticks_us()
+        gap_us = self._period_us if self._last_us is None else time.ticks_diff(now, self._last_us)
+        self._last_us = now
+        self._ticks += 1
+        self._housekeeping()
+
+        try:
+            imu = self.sensor.read_imu()
+            if not (imu[0] or imu[1] or imu[2]):
+                raise OSError("IMU asleep")
+        except OSError as e:
+            # Send nothing: the drone's own failsafe is the right reaction to a blind glove.
+            self._on_imu_error(e)
+            return
+        self._error_streak = 0
+
+        if not self.ready:
+            self._calibrate(imu)
+            return
+
+        ax, ay, az, gx, gy, gz = imu
+        bx, by, bz = self.gyro_bias
+        gx -= bx
+        gy -= by
+        gz -= bz
+        dt = gap_us / 1000000
+        if 0 < dt < self.MAX_GAP_S:
+            self.fuser.update_imu(gx, gy, gz, ax, ay, az, dt)
+        else:
+            # Rotation during the gap was not measured, so gravity is the better guess.
+            dt = self._period_us / 1000000
+            rest_g = self.fuser.rest_g
+            self.fuser.align(ax, ay, az)
+            self.fuser.rest_g = rest_g
+
+        self.command = self._read_command(ax, ay, az, gx, gy, gz, dt * 1000)
+        self._since_send_ms += dt * 1000
+        if self._since_send_ms >= self.link.period_ms - 1:
+            self._since_send_ms = 0
+            self.link.send(self.command, self.temp_c)
+
+    def _read_command(self, ax, ay, az, gx, gy, gz, dt_ms):
+        roll, pitch, _ = self.fuser.euler()
+        self.roll_deg = roll * _DEG - self.neutral[0]
+        self.pitch_deg = pitch * _DEG - self.neutral[1]
+        level = abs(self.roll_deg) < self.LEVEL_DEG and abs(self.pitch_deg) < self.LEVEL_DEG
+        ux, uy, uz = self.fuser.up()
+
+        flick = False
+        if cfg.FLICK_ENABLED:
+            vertical = ax * ux + ay * uy + az * uz - self.fuser.rest_g
+            flick = self.flick.update(vertical, level, dt_ms)
+        pressed = self._button.update(_pressed(self._action))
+        action = self.logic.update(pressed, flick, level, dt_ms)
+
+        # Rate about the true vertical, so tilting the hand does not leak into yaw. A rate
+        # also returns to zero by itself; the integrated yaw angle would drift forever.
+        yaw_dps = (gx * ux + gy * uy + gz * uz) * _DEG
+        climb = cfg.CLIMB_PERCENT * (_pressed(self._up) - _pressed(self._down))
+        tilt = cfg.TILT_FULL_SCALE_DEG
+        return Command(
+            rol=round(100 * shape(self.roll_deg / tilt, cfg.DEADBAND, cfg.EXPO)),
+            pit=round(100 * shape(self.pitch_deg / tilt, cfg.DEADBAND, cfg.EXPO)),
+            yaw=round(100 * shape(-yaw_dps / cfg.YAW_FULL_SCALE_DPS, cfg.YAW_DEADBAND, cfg.EXPO)),
+            thr=climb,
+            action=action,
+        )
+
+    def _calibrate(self, imu):
+        mean = self._calibration.add(imu)
+        if mean is None:
+            return
+        ax, ay, az = mean[:3]
+        rest_g = sqrt(ax * ax + ay * ay + az * az)
+        if not 0.7 < rest_g < 1.3:
+            print("gravity reads %.2f g: run accel_calibrate.py" % rest_g)
+            return
+        self.fuser.align(ax, ay, az)
+        roll, pitch, _ = self.fuser.euler()
+        roll, pitch = roll * _DEG, pitch * _DEG
+        if abs(roll) > self.LEVEL_DEG or abs(pitch) > self.LEVEL_DEG:
+            print("hold the hand level to calibrate (roll %d, pitch %d)" % (roll, pitch))
+            return
+        self.gyro_bias = tuple(mean[3:])
+        self.neutral = (roll, pitch)
+        self.ready = True
+        print("calibrated, ready to fly")
+
+    def _on_imu_error(self, error):
+        self.imu_errors += 1
+        self._error_streak += 1
+        if self._error_streak % 20 == 1:
+            print("IMU read failed:", error)
+            try:
+                self.sensor.mpu.configure()
+            except OSError:
+                pass
+
+    def _housekeeping(self):
+        if self._ticks % cfg.RATE_HZ == 1:
+            try:
+                baro = self.sensor.read_baro()
+                if baro:
+                    self.temp_c = baro[0]
+            except OSError:
+                pass
+        if self._led and self._ticks % 10 == 0:
+            blink = self._ticks // 10 % (2 if not self.ready else 8) == 0
+            self._led.value(1 if self.ready and self.link.linked() else blink)
+
+    def status(self):
+        if not self.ready:
+            return "calibrating: hold still and level"
+        c = self.command
+        return "roll %+4d pitch %+4d | rol %+4d pit %+4d yaw %+4d thr %+4d act %d | %s | imu errors %d" % (
+            self.roll_deg, self.pitch_deg, c.rol, c.pit, c.yaw, c.thr, c.action,
+            "linked" if self.link.linked() else "no link", self.imu_errors)
+
+
+def _pressed(pin):
+    return pin is not None and not pin.value()
+
+
+def make_link():
+    # Imported here because each radio module only exists in some firmware builds.
+    if cfg.LINK == "espnow":
+        from espnow_tx import EspNowTx
+        return EspNowTx(cfg.DRONE_MAC, cfg.WIFI_CHANNEL)
+    if cfg.LINK == "ble":
+        from ble_nus_client import BleTx
+        return BleTx(cfg.BLE_NAME)
+    raise ValueError("LINK must be 'espnow' or 'ble'")
+
+
+def build():
+    from machine import I2C, Pin
+    from gy91 import GY91
+
+    i2c = I2C(0, sda=Pin(cfg.SDA_PIN), scl=Pin(cfg.SCL_PIN), freq=400000)
+
+    def button(number):
+        return None if number is None else Pin(number, Pin.IN, Pin.PULL_UP)
+
+    return Glove(
+        GY91(i2c, cfg.MOUNT), make_link(),
+        button(cfg.UP_PIN), button(cfg.DOWN_PIN), button(cfg.ACTION_PIN),
+        None if cfg.LED_PIN is None else Pin(cfg.LED_PIN, Pin.OUT),
+    )
+
+
+def main():
+    glove = build()
+    period_us = 1000000 // cfg.RATE_HZ
+    next_us = time.ticks_us()
+    ticks = 0
+    while True:
+        glove.step()
+        ticks += 1
+        if ticks % cfg.RATE_HZ == 0:
+            print(glove.status())
+        # Absolute deadlines: sleeping a fixed 10 ms would add the work time to every cycle.
+        next_us = time.ticks_add(next_us, period_us)
+        wait = time.ticks_diff(next_us, time.ticks_us())
+        if wait > 0:
+            time.sleep_us(wait)
+        else:
+            next_us = time.ticks_us()

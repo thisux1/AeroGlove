@@ -1,87 +1,69 @@
 """
-MPU925x (MPU9250/MPU9255) minimal I2C driver for MicroPython.
-
-Notes
-- Uses only accel and gyro (magnetometer via AK8963 not implemented here).
-- Exposes readings in g and rad/s.
-- Device address default 0x68, set ad0_high=True for 0x69.
+Minimal MPU-9250 / MPU-9255 / MPU-6500 I2C driver: accelerometer in g, gyro in rad/s.
+The magnetometer is not used. Address is 0x68, or 0x69 with AD0 high.
 """
 
-from machine import I2C
 from math import pi
+import struct
 import time
+
+_SMPLRT_DIV = 0x19
+_CONFIG = 0x1A
+_GYRO_CONFIG = 0x1B
+_ACCEL_CONFIG = 0x1C
+_ACCEL_CONFIG2 = 0x1D
+_ACCEL_XOUT_H = 0x3B
+_PWR_MGMT_1 = 0x6B
+_WHO_AM_I = 0x75
+
+# Many boards sold as GY-91 carry an MPU-6500, which works the same here.
+_KNOWN_IDS = {0x70: "MPU-6500", 0x71: "MPU-9250", 0x73: "MPU-9255"}
 
 
 class MPU925x:
-    def __init__(self, i2c: I2C, ad0_high: bool = False):
+    def __init__(self, i2c, ad0_high=False, accel_g=4, gyro_dps=2000):
         self.i2c = i2c
         self.addr = 0x69 if ad0_high else 0x68
+        self._buf = bytearray(14)
 
-        # Registers
-        self._PWR_MGMT_1 = 0x6B
-        self._SMPLRT_DIV = 0x19
-        self._CONFIG = 0x1A
-        self._GYRO_CONFIG = 0x1B
-        self._ACCEL_CONFIG = 0x1C
-        self._ACCEL_CONFIG2 = 0x1D
-        self._ACCEL_XOUT_H = 0x3B
+        chip_id = i2c.readfrom_mem(self.addr, _WHO_AM_I, 1)[0]
+        if chip_id not in _KNOWN_IDS:
+            raise RuntimeError("unexpected IMU id 0x%02x at 0x%02x" % (chip_id, self.addr))
+        self.name = _KNOWN_IDS[chip_id]
+        self._accel_range = accel_g
+        self._gyro_range = gyro_dps
+        self.configure()
 
-        # Wake device
-        self._write(self._PWR_MGMT_1, 0x01)  # clock PLL X
+    def configure(self):
+        """Also restores the sensor after a power glitch, which leaves it asleep."""
+        self._write(_PWR_MGMT_1, 0x01)  # wake up, clock from the gyro PLL
         time.sleep_ms(50)
+        self.set_accel_range(self._accel_range)
+        self.set_gyro_range(self._gyro_range)
+        # ~41-45 Hz low-pass: above hand motion, below the Nyquist limit of a 100 Hz loop.
+        self._write(_CONFIG, 0x03)
+        self._write(_ACCEL_CONFIG2, 0x03)
+        self._write(_SMPLRT_DIV, 0x00)
 
-        # Default ranges: accel ±2g, gyro ±2000 dps, DLPF on
-        self.set_accel_range(2)
-        self.set_gyro_range(2000)
-        self._write(self._CONFIG, 0x03)  # DLPF ~44/42 Hz
-        self._write(self._ACCEL_CONFIG2, 0x03)
-        self._write(self._SMPLRT_DIV, 0x00)  # sample rate = gyro rate / (1+div)
+    def _write(self, reg, val):
+        self.i2c.writeto_mem(self.addr, reg, bytes((val,)))
 
-    def _read(self, reg: int, n: int) -> bytes:
-        return self.i2c.readfrom_mem(self.addr, reg, n)
+    def set_accel_range(self, g):
+        self._accel_range = g
+        bits = {2: 0, 4: 1, 8: 2, 16: 3}[g]
+        self._write(_ACCEL_CONFIG, bits << 3)
+        self._g_per_lsb = g / 32768
 
-    def _write(self, reg: int, val: int) -> None:
-        self.i2c.writeto_mem(self.addr, reg, bytes([val & 0xFF]))
-
-    def set_accel_range(self, g: int) -> None:
-        # 2, 4, 8, 16 g
-        scale_bits = {2: 0, 4: 1, 8: 2, 16: 3}[g]
-        self._write(self._ACCEL_CONFIG, scale_bits << 3)
-        self._accel_lsb_per_g = {2: 16384.0, 4: 8192.0, 8: 4096.0, 16: 2048.0}[g]
-
-    def set_gyro_range(self, dps: int) -> None:
-        # 250, 500, 1000, 2000 dps
-        scale_bits = {250: 0, 500: 1, 1000: 2, 2000: 3}[dps]
-        self._write(self._GYRO_CONFIG, scale_bits << 3)
-        self._gyro_lsb_per_dps = {250: 131.0, 500: 65.5, 1000: 32.8, 2000: 16.4}[dps]
-
-    def read_raw(self):
-        buf = self._read(self._ACCEL_XOUT_H, 14)
-        def _s16(h, l):
-            v = (h << 8) | l
-            return v - 65536 if v & 0x8000 else v
-        ax = _s16(buf[0], buf[1])
-        ay = _s16(buf[2], buf[3])
-        az = _s16(buf[4], buf[5])
-        # temp = _s16(buf[6], buf[7])  # not used
-        gx = _s16(buf[8], buf[9])
-        gy = _s16(buf[10], buf[11])
-        gz = _s16(buf[12], buf[13])
-        return ax, ay, az, gx, gy, gz
+    def set_gyro_range(self, dps):
+        self._gyro_range = dps
+        bits = {250: 0, 500: 1, 1000: 2, 2000: 3}[dps]
+        self._write(_GYRO_CONFIG, bits << 3)
+        self._rads_per_lsb = dps / 32768 * pi / 180
 
     def read(self):
-        ax, ay, az, gx, gy, gz = self.read_raw()
-        # accel in g
-        ag = 1.0 / self._accel_lsb_per_g
-        ax_g = ax * ag
-        ay_g = ay * ag
-        az_g = az * ag
-        # gyro in rad/s
-        gdps = 1.0 / self._gyro_lsb_per_dps
-        d2r = pi / 180.0
-        gx_rs = gx * gdps * d2r
-        gy_rs = gy * gdps * d2r
-        gz_rs = gz * gdps * d2r
-        return ax_g, ay_g, az_g, gx_rs, gy_rs, gz_rs
-
-
+        """Return (ax, ay, az, gx, gy, gz) from one burst, so all axes share a timestamp."""
+        self.i2c.readfrom_mem_into(self.addr, _ACCEL_XOUT_H, self._buf)
+        ax, ay, az, _, gx, gy, gz = struct.unpack(">hhhhhhh", self._buf)
+        a = self._g_per_lsb
+        w = self._rads_per_lsb
+        return ax * a, ay * a, az * a, gx * w, gy * w, gz * w

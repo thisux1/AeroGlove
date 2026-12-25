@@ -1,159 +1,118 @@
+"""
+BLE transmitter: connects to the drone's Nordic UART service and writes stock
+pyController packets, so it works with drone/ and with the factory pyDrone example.
+
+Everything after start() happens in the BLE interrupt, one step per event. The control
+loop never waits for the radio, and a lost connection goes back to scanning by itself.
+"""
+
 import bluetooth
 import time
-from machine import Pin, I2C
-from imu_madgwick import MadgwickAHRS
-from gy91 import GY91
+
+from protocol import pack_stock
+
+_IRQ_SCAN_RESULT = 5
+_IRQ_SCAN_DONE = 6
+_IRQ_PERIPHERAL_CONNECT = 7
+_IRQ_PERIPHERAL_DISCONNECT = 8
+_IRQ_GATTC_SERVICE_RESULT = 9
+_IRQ_GATTC_SERVICE_DONE = 10
+_IRQ_GATTC_CHARACTERISTIC_RESULT = 11
+_IRQ_GATTC_CHARACTERISTIC_DONE = 12
+
+_NUS = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
+_NUS_RX = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
+_ADV_NAMES = (0x08, 0x09)  # shortened and complete local name
 
 
-NUS_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
-NUS_RX_UUID = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
+def adv_name(adv_data):
+    """Local name in an advertising payload, or None. MicroPython has no built-in for this."""
+    data = bytes(adv_data)
+    i = 0
+    while i + 1 < len(data) and data[i]:
+        if data[i + 1] in _ADV_NAMES:
+            try:
+                return data[i + 2:i + 1 + data[i]].decode()
+            except UnicodeError:
+                return None
+        i += 1 + data[i]
+    return None
 
 
-def make_dabble_packet(x_norm: int, y_norm: int, buttons_mask: int = 0):
-    # Formato esperado pelo parse_dabble_packet do seu drone
-    # 0xFF 0x01 0x02 0x01 0x02 <buttons> <x> <y>
-    x_b = max(0, min(255, x_norm + 128))
-    y_b = max(0, min(255, y_norm + 128))
-    return bytes((0xFF, 0x01, 0x02, 0x01, 0x02, buttons_mask & 0xFF, x_b, y_b))
+class BleTx:
+    period_ms = 50  # the factory receiver prints every byte and cannot follow 100 Hz
+    RETRY_MS = 6000
 
+    def __init__(self, name):
+        self._name = name
+        self._ble = bluetooth.BLE()
+        self._ble.active(True)
+        self._ble.irq(self._irq)
+        self._scan()
 
-def map_axis(rad: float, full_scale_deg: float = 30.0) -> int:
-    # rad -> [-100, 100] saturado em ~±full_scale_deg
-    fs = full_scale_deg * 0.01745329252
-    v = rad / fs
-    v = -1.0 if v < -1.0 else (1.0 if v > 1.0 else v)
-    return int(v * 100)
-
-
-class NUSClient:
-    def __init__(self, target_name: str = "PYDRONE_DBG"):
-        self.ble = bluetooth.BLE()
-        self.ble.active(True)
-        self.target_name = target_name
-        self.conn_handle = None
-        self.rx_handle = None
-
-    def _scan_and_connect(self, timeout_ms: int = 8000):
-        found = None
-        done = False
-
-        def _irq(event, data):
-            nonlocal found, done
-            if event == 5:  # _IRQ_SCAN_RESULT
-                addr_type, addr, adv_type, rssi, adv_data = data
-                try:
-                    name = bluetooth.decode_name(adv_data)
-                except Exception:
-                    name = None
-                if name == self.target_name:
-                    found = (addr_type, bytes(addr))
-            elif event == 6:  # _IRQ_SCAN_DONE
-                done = True
-
-        self.ble.irq(_irq)
-        self.ble.gap_scan(timeout_ms, 30000, 30000)
-        t0 = time.ticks_ms()
-        while not done and time.ticks_diff(time.ticks_ms(), t0) < timeout_ms + 1000:
-            time.sleep_ms(50)
-        if not found:
-            raise OSError("NUS target not found")
-
-        addr_type, addr = found
-        # Connect
-        ev = {}
-        def _irq2(event, data):
-            if event == 7:  # _IRQ_PERIPHERAL_CONNECT
-                conn_handle, *_ = data
-                ev['conn'] = conn_handle
-            elif event == 9:  # _IRQ_GATTC_SERVICE_RESULT
-                conn_handle, start_handle, end_handle, uuid = data
-                if uuid == NUS_UUID:
-                    ev['svc'] = (start_handle, end_handle)
-            elif event == 11:  # _IRQ_GATTC_CHARACTERISTIC_RESULT
-                conn_handle, def_handle, value_handle, properties, uuid = data
-                if uuid == NUS_RX_UUID:
-                    ev['rx'] = value_handle
-            elif event == 8:  # _IRQ_PERIPHERAL_DISCONNECT
-                ev['disc'] = True
-
-        self.ble.irq(_irq2)
-        self.ble.gap_connect(addr_type, addr)
-        t0 = time.ticks_ms()
-        while 'conn' not in ev and time.ticks_diff(time.ticks_ms(), t0) < 5000:
-            time.sleep_ms(50)
-        if 'conn' not in ev:
-            raise OSError('connect timeout')
-        self.conn_handle = ev['conn']
-
-        # discover services/chars
-        self.ble.gattc_discover_services(self.conn_handle)
-        time.sleep_ms(200)
-        if 'svc' not in ev:
-            raise OSError('NUS service not found')
-        sh, eh = ev['svc']
-        self.ble.gattc_discover_characteristics(self.conn_handle, sh, eh)
-        time.sleep_ms(200)
-        if 'rx' not in ev:
-            raise OSError('NUS RX char not found')
-        self.rx_handle = ev['rx']
-
-    def write(self, data: bytes):
-        if self.conn_handle is None or self.rx_handle is None:
-            self._scan_and_connect()
-        self.ble.gattc_write(self.conn_handle, self.rx_handle, data, 1)
-
-
-def main(target_name: str = "PYDRONE_DBG", btn_up_pin: int = 1, btn_down_pin: int = 2, btn_arm_pin: int = 3):
-    i2c = I2C(0, sda=Pin(8), scl=Pin(9), freq=400000)
-    sensor = GY91(i2c)
-    fuser = MadgwickAHRS(beta=0.08)
-    client = NUSClient(target_name=target_name)
-    # botões com pull-up
-    btn_up = Pin(btn_up_pin, Pin.IN, Pin.PULL_UP)
-    btn_dn = Pin(btn_down_pin, Pin.IN, Pin.PULL_UP)
-    btn_arm = Pin(btn_arm_pin, Pin.IN, Pin.PULL_UP)
-
-    last = time.ticks_us()
-    arm_sent = 0
-    while True:
-        ax, ay, az, gx, gy, gz = sensor.read_imu()
-        now = time.ticks_us()
-        dt = (time.ticks_diff(now, last)) / 1_000_000.0
-        last = now
-        if dt <= 0 or dt > 0.1:
-            dt = 0.01
-        fuser.update_imu(gx, gy, gz, ax, ay, az, dt)
-        roll, pitch, yaw = fuser.euler()
-
-        x_norm = map_axis(roll)   # roll -> eixo X
-        y_norm = map_axis(pitch)  # pitch -> eixo Y
-        # buttons: triangle=0x04 (arm), circle=0x08 (thr+), cross=0x10 (disarm), square=0x20 (thr-)
-        buttons = 0
-        if not btn_up.value():
-            buttons |= 0x08
-        if not btn_dn.value():
-            buttons |= 0x20
-        if not btn_arm.value():
-            # emite breve pulso de arm (triangle). Se segurar >1s, manda disarm (cross)
-            if arm_sent == 0:
-                buttons |= 0x04
-                arm_sent = now
-            elif time.ticks_diff(now, arm_sent) > 1_000_000:
-                buttons |= 0x10
-        else:
-            arm_sent = 0
-
-        pkt = make_dabble_packet(x_norm, y_norm, buttons_mask=buttons)
+    def _scan(self):
+        self._target = None
+        self._conn = None
+        self._service = None
+        self._rx = None
+        self._since = time.ticks_ms()
         try:
-            client.write(pkt)
+            self._ble.gap_scan(0, 30000, 30000)
+            self._scanning = True
         except OSError:
-            # tenta reconectar na próxima iteração
-            client.conn_handle = None
-            client.rx_handle = None
-        time.sleep_ms(20)
+            self._scanning = False  # radio busy; send() retries
 
+    def _irq(self, event, data):
+        if event == _IRQ_SCAN_RESULT:
+            addr_type, addr, _, _, adv_data = data
+            if self._target is None and adv_name(adv_data) == self._name:
+                self._target = (addr_type, bytes(addr))  # addr is only valid inside the IRQ
+                self._since = time.ticks_ms()
+                self._ble.gap_scan(None)
+        elif event == _IRQ_SCAN_DONE:
+            self._scanning = False
+            if self._target:
+                self._ble.gap_connect(*self._target)
+        elif event == _IRQ_PERIPHERAL_CONNECT:
+            self._conn = data[0]
+            self._ble.gattc_discover_services(self._conn)
+        elif event == _IRQ_PERIPHERAL_DISCONNECT:
+            self._scan()
+        elif event == _IRQ_GATTC_SERVICE_RESULT:
+            _, start, end, uuid = data
+            if uuid == _NUS:
+                self._service = (start, end)
+        elif event == _IRQ_GATTC_SERVICE_DONE:
+            if self._service:
+                self._ble.gattc_discover_characteristics(self._conn, *self._service)
+        elif event == _IRQ_GATTC_CHARACTERISTIC_RESULT:
+            if data[4] == _NUS_RX:
+                self._rx = data[2]
+        elif event == _IRQ_GATTC_CHARACTERISTIC_DONE:
+            if self._rx is not None:
+                print("BLE connected to", self._name)
 
-if __name__ == "__main__":
-    main()
+    def send(self, cmd, temp_c):
+        if not self.linked():
+            self._recover()
+            return
+        try:
+            self._ble.gattc_write(self._conn, self._rx, pack_stock(cmd))
+        except OSError:
+            pass  # disconnects arrive as an event; a full buffer clears by itself
 
+    def _recover(self):
+        """Restart a handshake that stopped half-way, for example without the UART service."""
+        if self._scanning or time.ticks_diff(time.ticks_ms(), self._since) < self.RETRY_MS:
+            return
+        if self._conn is not None:
+            self._since = time.ticks_ms()
+            try:
+                self._ble.gap_disconnect(self._conn)
+                return  # the disconnect event starts the next scan
+            except OSError:
+                pass
+        self._scan()
 
+    def linked(self):
+        return self._rx is not None

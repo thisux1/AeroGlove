@@ -1,40 +1,34 @@
-import network
+"""ESP-NOW receiver: returns the newest valid frame, never blocks past its timeout."""
+
 import espnow
-import time
+import network
+
+from protocol import unpack_frame
 
 
-def main():
-    sta = network.WLAN(network.STA_IF)
-    sta.active(True)
+class EspNowRx:
+    def __init__(self, channel, glove_mac=None):
+        sta = network.WLAN(network.STA_IF)
+        sta.active(True)
+        sta.disconnect()
+        # With power saving on, the radio sleeps between beacons and drops frames.
+        sta.config(channel=channel, pm=network.WLAN.PM_NONE)
+        self._now = espnow.ESPNow()
+        self._now.active(True)
+        self._glove = glove_mac
+        print("drone MAC (DRONE_MAC in glove_config.py):", sta.config("mac"))
 
-    e = espnow.ESPNow()
-    e.active(True)
-
-    last = time.ticks_ms()
-    while True:
-        host, msg = e.recv()
-        now = time.ticks_ms()
-        if msg:
-            # decode channels
-            def r16(i):
-                return (msg[i] << 8) | msg[i + 1]
-            seq = r16(0)
-            ch_thr = r16(2)
-            ch_roll = r16(4)
-            ch_pitch = r16(6)
-            ch_yaw = r16(8)
-            # placeholder: print; integrar mixer/ESC depois
-            print("seq", seq, ch_thr, ch_roll, ch_pitch, ch_yaw)
-            last = now
-        # failsafe se >200ms sem pacote
-        if time.ticks_diff(now, last) > 200:
-            # aqui cortar/atenuar motores; por enquanto apenas log
-            # print("failsafe")
-            last = now
-        time.sleep_ms(5)
-
-
-if __name__ == "__main__":
-    main()
-
-
+    def recv(self, timeout_ms):
+        """Return a Command or None. Without a timeout, recv() would block for five minutes."""
+        newest = None
+        mac, msg = self._now.recv(timeout_ms)
+        while mac is not None:
+            if self._glove is None or mac == self._glove:
+                cmd = unpack_frame(msg)
+                if cmd is not None:
+                    if self._glove is None:
+                        self._glove = bytes(mac)
+                        print("bound to glove", self._glove)
+                    newest = cmd
+            mac, msg = self._now.recv(0)
+        return newest
