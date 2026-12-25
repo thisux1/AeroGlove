@@ -8,20 +8,25 @@ goes quiet.
 
 import time
 
+from battery import Battery
 import drone_config as cfg
 from protocol import (
-    ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_AIRBORNE, pack_telemetry, seq_is_newer)
+    ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_AIRBORNE, FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW,
+    pack_telemetry, seq_is_newer)
 
 LINK_OK = "ok"
 LINK_HOLD = "hold"
 LINK_LOST = "lost"
 
+WATCH_MS = 50
 REPORT_MS = 200
 
 
 class Receiver:
     def __init__(self, craft):
         self.craft = craft
+        self.battery = Battery()
+        self.states = craft.read_states()
         self.link = LINK_LOST
         self.airborne = False
         self.sticks = (0, 0, 0, 0)
@@ -30,11 +35,12 @@ class Receiver:
         self._last_ms = None
         self._last_seq = None
         self._last_action = ACTION_NONE
-        self._reported_ms = time.ticks_ms()
+        self._watched_ms = self._reported_ms = time.ticks_ms()
 
     def step(self, cmd):
         """Call often, with a decoded Command or with None when nothing arrived."""
         now = time.ticks_ms()
+        self._watch(now)
         silence = None if self._last_ms is None else time.ticks_diff(now, self._last_ms)
 
         if cmd is not None:
@@ -62,13 +68,29 @@ class Receiver:
             self.link = LINK_HOLD
             self._control(0, 0, 0, 0)
 
+    def _watch(self, now):
+        dt = time.ticks_diff(now, self._watched_ms)
+        if dt < WATCH_MS:
+            return
+        self._watched_ms = now
+        self.states = self.craft.read_states()
+        self.battery.update(self.states[7] / 100, self.airborne, dt)
+        if self.battery.empty and self.airborne:
+            print("battery at", self.states[7] / 100, "V, landing")
+            self._land()
+
     def report(self):
         """Telemetry for the glove when it is due, otherwise None."""
         now = time.ticks_ms()
         if time.ticks_diff(now, self._reported_ms) < REPORT_MS:
             return None
         self._reported_ms = now
-        return pack_telemetry(self.craft.read_states(), FLAG_AIRBORNE if self.airborne else 0)
+        flags = FLAG_AIRBORNE if self.airborne else 0
+        if self.battery.low:
+            flags |= FLAG_BATTERY_LOW
+        if self.battery.empty:
+            flags |= FLAG_BATTERY_EMPTY
+        return pack_telemetry(self.states, flags)
 
     def _control(self, rol, pit, yaw, thr):
         self.sticks = (rol, pit, yaw, thr)
@@ -83,8 +105,12 @@ class Receiver:
             self.airborne = False
             self.craft.stop()
             return
-        self._control(cmd.rol, cmd.pit, cmd.yaw, cmd.thr)
+        # Nobody documents what climbing does to a landing in progress, so it is not allowed.
+        self._control(cmd.rol, cmd.pit, cmd.yaw, cmd.thr if self.airborne else 0)
         if new_action and cmd.action == ACTION_TAKEOFF and not self.airborne:
+            if self.battery.empty:
+                print("not taking off: battery at", self.states[7] / 100, "V")
+                return
             self.airborne = True
             self.craft.take_off(distance=cfg.TAKEOFF_CM)
         elif new_action and cmd.action == ACTION_LAND:

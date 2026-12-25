@@ -367,7 +367,7 @@ class Hardware:
     FIRMWARE = (
         "protocol", "glove_config", "gestures", "imu_madgwick", "mpu925x", "bmp280_min", "gy91",
         "espnow_tx", "ble_nus_client", "glove",
-        "drone_config", "espnow_rx", "ble_nus_server", "receiver",
+        "drone_config", "battery", "espnow_rx", "ble_nus_server", "receiver",
     )
 
     def __init__(self, rng, drone_class=None):

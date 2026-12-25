@@ -11,6 +11,7 @@ export const FILES = [
   'controller/ble_nus_client.py',
   'controller/glove.py',
   'drone/drone_config.py',
+  'drone/battery.py',
   'drone/espnow_rx.py',
   'drone/ble_nus_server.py',
   'drone/receiver.py',

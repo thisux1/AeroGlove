@@ -9,7 +9,7 @@ from math import sqrt, pi
 import time
 
 import glove_config as cfg
-from gestures import ActionLogic, Debounce, FlickDetector, shape
+from gestures import ActionLogic, Debounce, FlickDetector, alert_on, shape
 from imu_madgwick import MadgwickAHRS
 from protocol import ACTION_NONE, Command
 
@@ -66,10 +66,11 @@ class Glove:
     MAX_GAP_S = 0.1
     NEWS_MS = 1500  # older telemetry says nothing about now
 
-    def __init__(self, sensor, link, up=None, down=None, action=None, led=None):
+    def __init__(self, sensor, link, up=None, down=None, action=None, led=None, alert=None):
         self.sensor = sensor
         self.link = link
-        self._up, self._down, self._action, self._led = up, down, action, led
+        self._up, self._down, self._action = up, down, action
+        self._led, self._alert = led, alert
 
         self.fuser = MadgwickAHRS(cfg.BETA)
         self.logic = ActionLogic()
@@ -233,13 +234,21 @@ class Glove:
             blink = self._ticks // 10 % (2 if not self.ready else 8) == 0
             self._led.value(1 if self.ready and self.link.linked() else blink)
 
+        if self._alert:
+            self._alert.value(alert_on(self.drone, time.ticks_ms()))
+
     def status(self):
         if not self.ready:
             return "calibrating: hold still and level"
         c = self.command
+        drone = self.drone
+        if drone:
+            link = "%s %.2f V, %d cm" % ("flying" if drone.airborne else "drone", drone.battery_v, drone.height_cm)
+        else:
+            link = "linked" if self.link.linked() else "no link"
         return "roll %+4d pitch %+4d | rol %+4d pit %+4d yaw %+4d thr %+4d act %d | %s | imu errors %d" % (
             self.roll_deg, self.pitch_deg, c.rol, c.pit, c.yaw, c.thr, c.action,
-            "linked" if self.link.linked() else "no link", self.imu_errors)
+            link, self.imu_errors)
 
 
 def _pressed(pin):
@@ -266,10 +275,13 @@ def build():
     def button(number):
         return None if number is None else Pin(number, Pin.IN, Pin.PULL_UP)
 
+    def output(number):
+        return None if number is None else Pin(number, Pin.OUT)
+
     return Glove(
         GY91(i2c, cfg.MOUNT), make_link(),
         button(cfg.UP_PIN), button(cfg.DOWN_PIN), button(cfg.ACTION_PIN),
-        None if cfg.LED_PIN is None else Pin(cfg.LED_PIN, Pin.OUT),
+        output(cfg.LED_PIN), output(cfg.ALERT_PIN),
     )
 
 

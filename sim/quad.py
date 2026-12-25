@@ -28,6 +28,12 @@ DRAG = 1.8
 ROOM = 4.0
 CEILING = 3.0
 
+CAPACITY_AS = 0.4 * 3600  # the stock 400 mAh cell, in ampere-seconds
+FULL_THROTTLE_A = 13.0  # makes a charge last about six minutes
+CELL_OHM = 0.06
+# Voltage at rest by remaining charge: a typical LiPo cell.
+REST_V = ((0.0, 3.0), (0.03, 3.3), (0.1, 3.55), (0.3, 3.7), (0.6, 3.85), (1.0, 4.2))
+
 IDLE, FLYING, LANDING = "idle", "flying", "landing"
 
 
@@ -45,6 +51,7 @@ class DRONE:
         self.q = [1.0, 0.0, 0.0, 0.0]
         self.rate = [0.0, 0.0, 0.0]
         self.motors = [0.0, 0.0, 0.0, 0.0]
+        self.charge = 1.0
         self.calls = []
         self._sticks = (0, 0, 0, 0)
         self._target_z = 0.0
@@ -88,10 +95,20 @@ class DRONE:
     def read_states(self):
         roll, pitch, yaw = [round(a * 18000 / pi) for a in self.attitude()]
         rol, pit, yaw_stick, thr = self._sticks
-        return (roll, pitch, yaw, rol * 10, pit * 10, yaw_stick * 2, 50 + thr // 2, 400,
+        return (roll, pitch, yaw, rol * 10, pit * 10, yaw_stick * 2, 50 + thr // 2, round(self.volts() * 100),
                 round(self.pos[2] * 100))
 
     # Simulation
+
+    def amps(self):
+        return 0.1 + FULL_THROTTLE_A * (sum(self.motors) / 4) ** 1.5
+
+    def volts(self):
+        i = 1
+        while REST_V[i][0] < self.charge:
+            i += 1
+        (c0, v0), (c1, v1) = REST_V[i - 1], REST_V[i]
+        return v0 + (v1 - v0) * (self.charge - c0) / (c1 - c0) - CELL_OHM * self.amps()
 
     def attitude(self):
         w, x, y, z = self.q
@@ -106,7 +123,8 @@ class DRONE:
             self._step(SUBSTEP_US / 1000000)
 
     def _step(self, dt):
-        mix = self._flight_controller() if self.state != IDLE else (0.0, 0.0, 0.0, 0.0)
+        self.charge = max(0.0, self.charge - self.amps() * dt / CAPACITY_AS)
+        mix = self._flight_controller() if self.state != IDLE and self.charge else (0.0, 0.0, 0.0, 0.0)
         for i in range(4):
             self.motors[i] += (_clamp(mix[i] - 0.5, 0.5) + 0.5 - self.motors[i]) * dt / MOTOR_TAU
         self._move(dt)

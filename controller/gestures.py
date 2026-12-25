@@ -1,6 +1,6 @@
 """Turns hand motion and buttons into stick values and actions. No hardware access."""
 
-from protocol import ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP
+from protocol import ACTION_NONE, ACTION_TAKEOFF, ACTION_LAND, ACTION_STOP, FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW
 
 
 def shape(x, deadband, expo):
@@ -11,6 +11,21 @@ def shape(x, deadband, expo):
     mag = (mag - deadband) / (1.0 - deadband)
     mag = (1.0 - expo) * mag + expo * mag * mag
     return mag if x > 0 else -mag
+
+
+def alert_on(drone, ms):
+    """Whether the alert output is high, `ms` into its pattern: the worse, the faster."""
+    if drone is None:
+        return False
+    if drone.flags is None:
+        trouble = 2.5 < drone.battery_v <= 3.1  # the level the factory remote paints red
+        urgent = False
+    else:
+        trouble = drone.flags & (FLAG_BATTERY_LOW | FLAG_BATTERY_EMPTY)
+        urgent = drone.flags & FLAG_BATTERY_EMPTY and drone.height_cm > 15
+    if urgent:
+        return ms % 200 < 120
+    return bool(trouble) and (ms % 2000 < 120 or 240 <= ms % 2000 < 360)
 
 
 class Debounce:

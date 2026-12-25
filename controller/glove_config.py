@@ -17,6 +17,9 @@ UP_PIN = 1
 DOWN_PIN = 2
 ACTION_PIN = 3
 LED_PIN = None  # solid = drone is answering, blinking = no link
+# High when the drone needs attention, such as a low battery: an LED, a buzzer or a
+# vibration motor. A motor draws more than a pin can give, so put a transistor in between.
+ALERT_PIN = None
 
 # Which sensor axis points to (fingers, left, up). Check it with imu_monitor.py.
 # The first AeroGlove prototype had the module rotated: ("-y", "+x", "+z").
