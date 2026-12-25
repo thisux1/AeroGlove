@@ -145,7 +145,7 @@
     <text x="22" y="24" class="font-tech node-title">03. RÁDIO</text>
     <text x="12" y="46" class="font-tech node-subtext">ESP-NOW: 14 B, 100 Hz</text>
     <text x="12" y="60" class="font-tech node-subtext">BLE: 8 B, 20 Hz</text>
-    <text x="12" y="74" class="font-tech node-subtext">Sem rede Wi-Fi</text>
+    <text x="12" y="74" class="font-tech node-subtext">Volta: bateria, altura</text>
     <text x="12" y="96" class="font-tech node-tag" fill="#38bdf8">[ ESCOLHA UM ]</text>
   </g>
 

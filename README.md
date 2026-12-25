@@ -18,8 +18,9 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
 </p>
 
 > **Status:** this version of the firmware is tested in simulation and on the MicroPython
-> 1.18 and 1.29 interpreters. It has not flown on real hardware yet. Do the
-> [bench test](#-bench_test) with the propellers off before trusting it.
+> 1.18 and 1.29 interpreters. It has not flown on real hardware yet, and neither the distance
+> sensor nor the phone's Bluetooth has met a real one. Do the [bench test](#-bench_test) with
+> the propellers off, then the [first flight](docs/first-flight.md).
 
 ---
 
@@ -57,11 +58,12 @@ the `openssl` command; the QR code needs `qrencode`.
 | `C` | Camera behind or on board, in immersive mode |
 
 <div align="center">
-  <img src="./docs/simulator-panel.webp" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
+  <img src="./docs/simulator-panel.webp?v=2" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
 </div>
 
 The side panel follows the signal from hand to radio to drone. Break it anywhere: unplug the
-sensor, lose packets, cut the link, and watch the failsafe.
+sensor, lose packets, cut the link, and watch the failsafe. Drain the battery, or fly at the
+window with and without the obstacle brake.
 
 For the terminal, with no browser and no dependencies: `python sim/fly.py`.
 
@@ -89,7 +91,7 @@ control. If the flick gets in your way, set `FLICK_ENABLED = False`.
 ### ❯ signal_chain
 
 <div align="center">
-  <img src="./docs/architecture.svg?v=3" alt="Sensor, Madgwick filter, radio, receiver, pyDrone" width="100%"/>
+  <img src="./docs/architecture.svg?v=4" alt="Sensor, Madgwick filter, radio, receiver, pyDrone" width="100%"/>
 </div>
 
 1. **Read.** One 14-byte I2C burst per tick gives acceleration and rotation rate.
@@ -107,6 +109,12 @@ transmitting on purpose, so the same thing happens; only its action button keeps
 land or cut the motors. After such a landing the glove still
 believes it is flying: the first tap only confirms the landing, the second takes off.
 
+**The drone answers** five times per second with its battery, height and state. Below 3.3 V in
+flight it warns the glove; below 3.1 V for 2.5 s it lands, and does not take off again until
+the battery is changed. Give the glove an LED, a buzzer or a vibration motor on `ALERT_PIN` and
+you will feel it: two short pulses for a low battery, fast ones when it is landing because of
+it, a purr while the obstacle brake is working.
+
 ---
 
 ### ❯ hardware
@@ -118,6 +126,8 @@ believes it is flying: the first tap only confirms the landing, the second takes
 | 3 push buttons, optional | Action, up, down |
 | 3.7 V LiPo and a TP4056 charger with protection | Glove power |
 | [pyDrone](https://github.com/01studio-lab/pyDrone) | Aircraft |
+| LED, buzzer or vibration motor, optional | Alerts, on the glove |
+| VL53L1X module, optional | Obstacle brake, on the drone |
 
 | Glove pin | Connects to |
 | :--- | :--- |
@@ -138,6 +148,21 @@ ESP32-S3. On a classic ESP32 choose others: there GPIO 8 and 9 belong to the fla
 
 Set the same `LINK` in `controller/glove_config.py` and `drone/drone_config.py`. The glove
 itself needs MicroPython 1.21 or newer for ESP-NOW.
+
+**Obstacle brake.** A VL53L1X laser sensor on the nose, looking 15° upwards, wired to the
+pyDrone's expansion header:
+
+| VL53L1X | pyDrone |
+| :--- | :--- |
+| VIN, GND | 3V3, GND |
+| SDA / SCL | GPIO 1 / GPIO 6 |
+
+Then set `OBSTACLE_BRAKE = True` and `FLIGHT_MODE = 1` in `drone/drone_config.py`. It limits
+the forward stick by the distance and by how fast it shrinks, and leans back only to stop. In
+the simulator it stops about 70 cm from the wall and copes with up to 3 m/s; the sensor sees
+less than 4 m, so nothing can be promised above that. It looks ahead only: not to the sides,
+not behind, and glass or black surfaces may not answer. If the sensor dies in flight, the drone
+says so and flies forward slowly. If it is missing at power-up, the drone does not fly.
 
 ---
 
@@ -215,7 +240,61 @@ second. Normal tremor is fine. That pose becomes the centre.
 6. Turn the glove off. After one second the drone prints `failsafe` and starts to land.
 7. Take off again and hold the action button: the motors stop within one second.
 
-Only then fit the propellers. Start low, in a clear area, with nobody nearby.
+The drone alone, with its battery, height and obstacle brake, and the motors off:
+
+```bash
+mpremote run drone/drone_monitor.py
+```
+
+Only then fit the propellers and follow the [first flight checklist](docs/first-flight.md).
+
+---
+
+### ❯ flight_report
+
+The glove records every flight and saves it a few seconds after landing. Plug it in and ask:
+
+```bash
+python flight_report.py --fetch
+```
+
+```text
+logs/flight-001.log: 22 s in the air, up to 0.80 m
+
+  ok  battery  4.19 V at take-off, 3.90 V at the lowest in flight, 4.13 V at the end
+  ok  height   10 s of hover from 0:02: 78 to 80 cm, spread 0 cm, drift +0 cm
+  ok  link     the drone answered all the way
+  ok  timing   slowest round of the glove 10 ms, at 0:00
+  ok  roll     the drone reports leaning with the stick (+1.00)
+  ok  pitch    the drone reports leaning with the stick (+0.90)
+  --  event    braking for an obstacle once, from 0:16, 1.2 s in all
+```
+
+That one is simulated. The last five flights stay on the glove; `--csv` writes every sample.
+
+---
+
+### ❯ phone_as_glove
+
+<div align="center">
+  <img src="./docs/pilot.webp" alt="The pilot page in flight: battery and height on top, climb and descend on the left, land on the right, a spirit level in the middle" width="80%"/>
+</div>
+
+No glove yet? An Android phone with Chrome flies the real pyDrone over Bluetooth. The page runs
+the glove firmware on the phone's own sensors.
+
+1. Set `LINK = "ble"` in `drone/drone_config.py` and flash the drone.
+2. `python sim/serve.py`, open the address on the phone, and follow *Fly a real pyDrone with
+   the phone*.
+3. Connect, hold the phone the way you want to fly, tap to take off.
+
+It only takes off with this repository's program on the drone, because the factory one does not
+land when it stops hearing the phone. A call, the lock button, another app or leaving the page
+lands the drone. After the flight the page offers the log for `flight_report.py`.
+
+If Chrome refuses Bluetooth at that address, which has a certificate nobody signed, go through a
+USB cable: `python -m http.server`, `adb reverse tcp:8000 tcp:8000`, and open
+<http://localhost:8000/sim/pilot.html> on the phone. iPhones have no Bluetooth in the browser.
 
 ---
 
@@ -231,8 +310,18 @@ ESP-NOW frame, 14 bytes, big-endian. Positive is right, forward, clockwise and u
 | 12 | Version (high 4 bits), action (low 4 bits): 1 take off, 2 land, 3 stop |
 | 13 | XOR checksum |
 
-BLE uses the 8-byte packet of the 01Studio pyController over the Nordic UART service. Both
-are in `shared/protocol.py`.
+BLE uses the 8-byte packet of the 01Studio pyController over the Nordic UART service.
+
+The answer has 20 bytes: the 18 that the factory example sends, so that its remote still reads
+them, and two more.
+
+| Bytes | Field |
+| :--- | :--- |
+| 0-17 | Nine values + 32768: roll, pitch, yaw (0.01°), four sticks, battery (10 mV), height (cm) |
+| 18 | `0xA0` plus flags: 1 in the air, 2 battery low, 4 battery empty, 8 braking, 16 distance sensor silent |
+| 19 | Distance ahead in units of 2 cm, 0 when nothing is in sight |
+
+ESP-NOW adds the version and a checksum. Everything is in `shared/protocol.py`.
 
 ---
 
@@ -249,7 +338,8 @@ exact file list that `flash.py` copies.
 <pre lang="text"><code>controller/     glove firmware
   glove_config.py     pins, link, sensitivity
   glove.py            main loop: sensor, commands, radio
-  gestures.py         stick curve, flick, button logic
+  gestures.py         stick curve, flick, button logic, alerts
+  flight_log.py       records each flight
   imu_madgwick.py     orientation filter
   gy91.py · mpu925x.py · bmp280_min.py     sensor drivers
   espnow_tx.py · ble_nus_client.py         radios
@@ -257,15 +347,21 @@ exact file list that `flash.py` copies.
 drone/          receiver firmware, runs on the pyDrone
   drone_config.py     link, failsafe times, take-off height
   receiver.py         command checks and failsafe
+  battery.py          when to warn and when to land
+  brake.py · vl53l1x.py     obstacle brake and its sensor
   espnow_rx.py · ble_nus_server.py         radios
+  drone_monitor.py    bench tool, runs from the computer
 shared/         protocol.py, goes to both boards
 sim/            simulator
   serve.py            opens it to a phone over HTTPS
   phone.js · cockpit.js     phone as the glove, immersive mode
+  pilot.* · bluetooth.js    page that flies a real drone
   scene.js · attic.js · course.js     drone, room, hoops
-  fakehw.py · quad.py · world.py      fake hardware and quadcopter
+  fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
 tests/          CPython and MicroPython tests
-flash.py        copies the firmware to a board</code></pre>
+docs/           first flight checklist, Portuguese README
+flash.py        copies the firmware to a board
+flight_report.py     explains recorded flights</code></pre>
 
 ---
 
@@ -273,6 +369,8 @@ flash.py        copies the firmware to a board</code></pre>
 
 - [pyDrone](https://github.com/01studio-lab/pyDrone), 01Studio: aircraft, flight controller
   and Bluetooth packet format
+- VL53L1X start-up sequence: ST's Ultra Lite Driver, through
+  [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
   inertial/magnetic sensor arrays*
 
