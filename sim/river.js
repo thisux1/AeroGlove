@@ -14,7 +14,7 @@ const SOFFIT = DECK.top - DECK.thick
 const LANDMARK = [300, 0]
 
 /** What the surface of a solid is made of, as the shader knows it. */
-const SURF = { flat: 0, ashlar: 1, leaf: 2, lamp: 3, soffit: 4, panes: 5 }
+const SURF = { flat: 0, ashlar: 1, leaf: 2, lamp: 3, soffit: 4, panes: 5, hill: 6 }
 
 /** Collects flat coloured faces. Corners in metres of the city, counter-clockwise seen from outside. */
 class Solid {
@@ -92,7 +92,7 @@ function solidMaterial() {
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute vec3 surf;\nvarying vec3 vSurf;\n' + shader.vertexShader
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvSurf = surf;')
-    shader.fragmentShader = `varying vec3 vSurf;\n${GLSL}` + shader.fragmentShader
+    shader.fragmentShader = `varying vec3 vSurf;\nconst vec3 HILL_AIR = vec3(0.60, 0.68, 0.70);\n${GLSL}` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float surf = floor(vSurf.z + 0.5);
         vec2 at = vSurf.xy, px = max(fwidth(at), vec2(1e-4));
@@ -112,6 +112,23 @@ function solidMaterial() {
           float open = cover(fract(cell.x), 0.28, 0.72, px.x / 2.6) * cover(fract(cell.y), 0.3, 0.74, px.y / 3.1);
           open = mix(open, 0.19, clamp(wide / 1.6 - 0.4, 0.0, 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.06), open * 0.8);
+        } else if (surf == 6.0) {
+          // Forest: stands of different trees, single crowns, and grass where it opens.
+          float up = fract(at.y * 0.1) * 10.0;
+          vec2 slope = vec2(at.x, up * (70.0 + 50.0 * floor(at.y * 0.1)));
+          float stand = noise(slope * 0.021 + floor(at.y * 0.1) * 7.0), crown = mix(0.5, noise(slope * 0.16), clamp(1.5 - wide * 0.2, 0.0, 1.0));
+          diffuseColor.rgb *= (0.62 + 0.5 * stand) * (0.55 + 0.9 * crown);
+          float glade = smoothstep(0.66, 0.76, noise(slope * vec2(0.012, 0.02) + 31.0)) * (1.0 - smoothstep(0.6, 0.85, up));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.22, 0.075) * (0.8 + 0.4 * stand), glade * 0.75);
+        }`)
+      // Haze settles at the feet of the hills. The warm haze of the sky all over would make dunes of them.
+      .replace('#include <fog_fragment>', `
+        if (surf == 6.0) {
+          float ring = floor(vSurf.y * 0.1), up = vSurf.y - ring * 10.0;
+          vec3 air = mix(hazeAt(vFogWay), HILL_AIR, 0.62);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, air, mix(0.6, 0.26, smoothstep(0.0, 0.9, up)) + 0.13 * ring);
+        } else {
+          #include <fog_fragment>
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (surf == 3.0) totalEmissiveRadiance += diffuseColor.rgb * 1.3;
@@ -492,45 +509,75 @@ function outerGround(ground) {
   ]) ground.rect(x, y, GROUND.grass)
 }
 
-/** Three rings of hills, each taller and farther, which the haze pulls apart. */
+/** Smooth noise round a circle with `n` knots, from -1 to 1. */
+function around(rnd, n) {
+  const knots = Array.from({ length: n }, () => rnd(-1, 1))
+  return angle => {
+    const t = (angle / TURN % 1 + 1) % 1 * n, i = Math.floor(t)
+    return THREE.MathUtils.lerp(knots[i % n], knots[(i + 1) % n], THREE.MathUtils.smoothstep(t - i, 0, 1))
+  }
+}
+const TURN = Math.PI * 2
+
+/** Three rings of wooded hills, each taller and farther, which the haze pulls apart. */
 function hills(solid) {
-  const rnd = randomFrom(9), middle = [40, 20], COUNT = 144
+  const rnd = randomFrom(9), middle = [40, 20], COUNT = 220, CROWNS = 760
   const rings = [
-    { radius: 545, low: 8, high: 46, color: '#41604a', valley: 1 },
-    { radius: 655, low: 30, high: 88, color: '#4d6a52', valley: 0.8 },
-    { radius: 772, low: 75, high: 150, color: '#56705c', valley: 0.35 },
+    { radius: 545, low: 10, high: 50, color: '#3f5c3c', valley: 1 },
+    { radius: 655, low: 32, high: 98, color: '#46644a', valley: 0.8 },
+    { radius: 772, low: 52, high: 186, color: '#4d6b55', valley: 0.35 },
   ]
-  for (const { radius, low, high, color, valley } of rings) {
-    const waves = [3, 7, 13, 29].map((n, i) => [n, rnd(0, 6.28), [0.45, 0.3, 0.17, 0.08][i]])
-    const profile = [[-85, 0], [-42, 0.55], [0, 1], [40, 0.45]]
+  // Distance from the crest and share of its height, from the foot on this side to the back.
+  const profile = [[-96, 0], [-78, 0.16], [-60, 0.36], [-42, 0.57], [-25, 0.77], [-11, 0.92], [0, 1], [9, 1.02], [40, 0.5]]
+  rings.forEach(({ radius, low, high, color, valley }, ring) => {
+    const crest = [[5, 0.5], [11, 0.34], [26, 0.17], [61, 0.08]].map(([n, share]) => [around(rnd, n), share])
+    const bend = around(rnd, 7), spurs = around(rnd, 58), folds = around(rnd, 131), crowns = [around(rnd, 520), around(rnd, 210)]
+    const on = (a, d) => [middle[0] + Math.cos(a) * d, middle[1] + Math.sin(a) * d]
+    const far = a => radius + 26 * bend(a)
+    const tall = a => {
+      const open = 1 - valley * (1 - THREE.MathUtils.smoothstep(Math.abs(on(a, far(a))[1] - (NEAR + FAR) / 2), 40, 190))
+      return Math.max(0.3, THREE.MathUtils.lerp(low, high, 0.5 + 0.85 * crest.reduce((sum, [wave, share]) => sum + share * wave(a), 0)) * open)
+    }
     const grid = []
     for (let i = 0; i <= COUNT; i++) {
-      const a = (i % COUNT) / COUNT * Math.PI * 2
-      const shape = waves.reduce((sum, [n, phase, share]) => sum + share * Math.sin(n * a + phase), 0)
-      const r = radius + 22 * Math.sin(5 * a + waves[0][1])
-      const point = [middle[0] + Math.cos(a) * r, middle[1] + Math.sin(a) * r]
-      const open = 1 - valley * (1 - THREE.MathUtils.smoothstep(Math.abs(point[1] - (NEAR + FAR) / 2), 40, 190))
-      let tall = THREE.MathUtils.lerp(low, high, 0.5 + 0.6 * shape) * open
-      grid.push(profile.map(([d, share]) => [middle[0] + Math.cos(a) * (r + d), middle[1] + Math.sin(a) * (r + d), share * Math.max(0.3, tall)]))
+      const a = (i % COUNT) / COUNT * TURN, r = far(a), h = tall(a)
+      // Spurs run down between gullies, deepest half way up.
+      grid.push(profile.map(([d, share]) => {
+        const gully = share * (1 - share) * 4 * (0.6 * spurs(a + d * 2e-4) + 0.3 * folds(a - d * 3e-4))
+        return [...on(a, r + d - 16 * gully), h * Math.max(0, share + 0.2 * gully)]
+      }))
     }
     const normal = (i, j) => {
-      const ring = k => grid[(k + COUNT) % COUNT]
-      const a = ring(i + 1)[j], b = ring(i - 1)[j], c = grid[i][Math.min(j + 1, profile.length - 1)], d = grid[i][Math.max(j - 1, 0)]
+      const at = k => grid[(k + COUNT) % COUNT]
+      // The crest is lit like the slope below it, or it would shine as one long line.
+      const a = at(i + 1)[j], b = at(i - 1)[j], c = grid[i][Math.min(j + 1, profile.length - 3)], d = grid[i][Math.min(Math.max(j - 1, 0), profile.length - 4)]
       const u = new THREE.Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), v = new THREE.Vector3(c[0] - d[0], c[1] - d[1], c[2] - d[2])
       const n = v.cross(u).normalize()
       return (n.z < 0 ? n.negate() : n).toArray()
     }
-    const uv = p => [p[0] * 0.12 + p[1] * 0.12, p[2] * 0.2]
+    // Metres along the ring, and the share of the height plus ten for each ring: the shader has no other way to tell.
+    const uv = (i, j) => [i / COUNT * TURN * radius, profile[j][1] * 0.98 + ring * 10]
     for (let i = 0; i < COUNT; i++) {
       for (let j = 0; j < profile.length - 1; j++) {
         // Seen from the middle of town.
-        const at = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([p, q]) => ({ point: grid[p][q], normal: normal(p % COUNT, q) }))
+        const at = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([p, q]) => ({ point: grid[p][q], normal: normal(p % COUNT, q), uv: uv(p, q) }))
         for (const tri of [[at[0], at[1], at[2]], [at[0], at[2], at[3]]]) {
-          solid.tri(...tri.map(v => v.point), color, SURF.leaf, tri.map(v => uv(v.point)), tri.map(v => v.normal))
+          solid.tri(...tri.map(v => v.point), color, SURF.hill, tri.map(v => v.uv), tri.map(v => v.normal))
         }
       }
     }
-  }
+    // Crowns of trees against the sky.
+    const row = Array.from({ length: CROWNS + 1 }, (_, i) => {
+      const a = i / CROWNS * TURN, h = tall(a), [x, y] = on(a, far(a) - 1), wood = THREE.MathUtils.smoothstep(h, 6, 24)
+      return { foot: [x, y, h - 5], top: [x, y, h + wood * (3 + 2.4 * crowns[0](a) + 2.2 * crowns[1](a))], uv: [a * radius, 0.98 + ring * 10], normal: [-Math.cos(a) * 0.9, -Math.sin(a) * 0.9, 0.42] }
+    })
+    for (let i = 0; i < CROWNS; i++) {
+      const p = row[i], q = row[i + 1]
+      for (const [points, ends] of [[[p.foot, p.top, q.top], [p, p, q]], [[p.foot, q.top, q.foot], [p, q, q]]]) {
+        solid.tri(...points, color, SURF.hill, ends.map(v => v.uv), ends.map(v => v.normal))
+      }
+    }
+  })
 }
 
 // ---------------------------------------------------------------- Water
@@ -590,7 +637,9 @@ void main() {
   float shore = 1.0 - smoothstep(0.0, 11.0, quay);
   vec3 deep = mix(vec3(0.028, 0.066, 0.066), vec3(0.034, 0.062, 0.032), shore);
   float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(normal, view), 0.0), 4.0);
-  vec3 mirrored = skyColor(way) * mix(0.9, 0.66, shore);
+  // The hills stand up to a tenth of the way to the zenith, in ridges nobody can tell apart in water.
+  float ridge = 0.1 + 0.07 * noise(vec2(atan(way.z, way.x) * 5.0, 3.0));
+  vec3 mirrored = mix(vec3(0.47, 0.55, 0.53), skyColor(way), smoothstep(ridge - 0.03, ridge + 0.03, way.y)) * mix(0.9, 0.66, shore);
 
   // What stands over the water: the quays and the two decks, traced in metres.
   vec3 still = reflect(-view, normalize(mix(normal, vec3(0.0, 1.0, 0.0), 0.55)));
@@ -610,12 +659,17 @@ void main() {
   // The sky is a finished picture, so it is mixed in after tone mapping.
   vec3 color = mix(deep, vec3(0.1, 0.085, 0.062), solid * share);
   float open = 1.0 - max(stone, under);
+  // The sun in the water: every small facet that happens to face it flashes. Facets finer than a
+  // pixel cannot be told apart, so there the flashes give way to an even sheen.
   float toSun = max(dot(way, sun), 0.0);
-  float far = smoothstep(0.1, 1.2, pixel);
-  // The grain of the glitter is far finer than the ripples, so it has to go much sooner.
-  float blurred = smoothstep(0.05, 0.25, pixel);
-  float sparkle = mix(smoothstep(0.62, 0.9, noise(p * 2.4 + vec2(time * 0.9, -time * 0.7))) * 3.0, 0.22, blurred);
-  vec3 glint = vec3(1.0, 0.66, 0.34) * open * (pow(toSun, mix(220.0, 70.0, smoothstep(0.05, 0.6, pixel))) * 5.0 * sparkle + pow(toSun, 18.0) * 0.16);
+  float fine = clamp(1.5 - pixel / 0.09, 0.0, 1.0), coarse = clamp(1.5 - pixel / 0.3, 0.0, 1.0);
+  vec2 drift = vec2(time * 0.5, -time * 0.4);
+  vec2 facet = (vec2(noise(p * 9.0 + drift * 5.0), noise(p * 9.0 + 17.0 - drift * 4.0)) - 0.5) * 0.34 * fine
+    + (vec2(noise(p * 3.1 + drift * 2.0), noise(p * 3.1 + 5.0 - drift)) - 0.5) * 0.2 * coarse;
+  vec3 flash = reflect(-view, normalize(normal + vec3(facet.y, 0.0, facet.x)));
+  float hit_ = smoothstep(0.9925, 0.9985, dot(flash, sun)) * coarse;
+  float sheen = pow(toSun, mix(60.0, 90.0, coarse)) * mix(0.75, 0.3, coarse) + pow(toSun, 14.0) * 0.13;
+  vec3 glint = vec3(1.0, 0.72, 0.42) * open * (hit_ * 1.1 + sheen);
 
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
