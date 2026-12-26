@@ -30,7 +30,7 @@ export class Cockpit {
    */
   constructor({ imu, ready, turned, left }) {
     this.on = false
-    this.sensor = null // 'live', or why there is none: 'insecure', 'denied', 'deniedIos', 'missing'
+    this.sensor = null // 'live', or why there is none: 'insecure', 'denied', 'deniedIos', 'deniedBrave', 'missing'
     this.starting = false
     this._imu = imu
     this._ready = ready
@@ -154,8 +154,12 @@ export class Cockpit {
     const deadline = performance.now() + SENSOR_WAIT_MS
     while (this._imu.silent(performance.now())) {
       if (performance.now() > deadline) {
-        if (!await this._blocked() && !refused) return 'missing'
-        return /iPhone|iPad/.test(navigator.userAgent) ? 'deniedIos' : 'denied'
+        const blocked = await this._blocked() || refused
+        const apple = /iPhone|iPad/.test(navigator.userAgent)
+        // Brave blocks it for every site until told otherwise, far from the address bar.
+        if (navigator.brave && !apple) return 'deniedBrave'
+        if (!blocked) return 'missing'
+        return apple ? 'deniedIos' : 'denied'
       }
       await pause(50)
     }

@@ -13,7 +13,7 @@ const PROMPT = 400
  * `shy`, the browser asks when the page starts to listen, and the full screen ends the question.
  * With `taps`, the first tap is too old for the full screen; each later one lands `on` something.
  */
-async function enter({ answer, from = Infinity, setting, agent = 'Android', shy = false, again, taps }) {
+async function enter({ answer, from = Infinity, setting, agent = 'Android', brave, shy = false, again, taps }) {
   const page = new EventTarget(), log = [], classes = new Set()
   let stale = Boolean(taps)
   const kind = answer ? { requestPermission: () => { log.push('asked'); return answer() } } : {}
@@ -26,7 +26,7 @@ async function enter({ answer, from = Infinity, setting, agent = 'Android', shy 
     addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page),
     matchMedia: () => ({ matches: true }), history: { pushState() {}, back() {} },
     screen: { orientation: Object.assign(new EventTarget(), { angle: 90, lock: async () => {}, unlock() {} }) },
-    navigator: { userAgent: agent, permissions: { query: async () => { if (!setting) throw new TypeError(); return { state: setting } } } },
+    navigator: { userAgent: agent, brave, permissions: { query: async () => { if (!setting) throw new TypeError(); return { state: setting } } } },
   }
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
 
@@ -73,6 +73,10 @@ const CASES = [
   ['a no', { answer: says('denied') }, 'denied'],
   ['a no on an iPhone', { answer: says('denied'), agent: 'iPhone' }, 'deniedIos'],
   ['a block in the settings of Chrome', { setting: 'denied' }, 'denied'],
+  ['Brave as it comes', { setting: 'denied', answer: says('denied'), brave: {} }, 'deniedBrave'],
+  ['Brave without a word', { brave: {} }, 'deniedBrave'],
+  ['Brave once it is allowed', { from: 0, brave: {} }, 'live'],
+  ['a no to Brave on an iPhone', { answer: says('denied'), agent: 'iPhone', brave: {} }, 'deniedIos'],
   ['silence', { setting: 'granted' }, 'missing'],
   ['a question that the full screen would end', { from: 600, shy: true }, 'live'],
   ['a full screen that waits for a tap away from the takeoff', {
