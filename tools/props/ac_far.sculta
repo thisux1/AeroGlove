@@ -1,0 +1,5 @@
+# The AC unit of ac.sculta, for more than 110 m
+units("m")
+body = box(1.8, 1.0, 1.06, z0=0.12) | mat("case", color=(0.800, 0.785, 0.735), roughness=0.7)
+fan = cyl(0.4, 0.04, segs=6, z0=1.18) | move(-0.3, 0, 0) | mat("asphalt", color=(0.200, 0.190, 0.180), roughness=0.9)
+coil = box(1.1, 1.02, 0.5, at=(-0.25, 0, 0.67)) | mat("coil", color=(0.420, 0.410, 0.385), roughness=0.9)

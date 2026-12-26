@@ -1,0 +1,8 @@
+# The roof access of stairhouse.sculta, for more than 110 m
+units("m")
+walls = box(3.4, 2.6, 2.7, z0=0) | mat("render", color=(0.851, 0.804, 0.714), roughness=0.85)
+skirting = box(3.46, 2.66, 0.28, z0=0) | mat("bitumen", color=(0.330, 0.315, 0.300), roughness=0.95)
+lid = box(3.8, 3.0, 0.2, z0=2.64) | mat("concrete", color=(0.690, 0.659, 0.600), roughness=0.9)
+door = box(0.04, 0.95, 2.1, at=(1.715, -0.35, 1.07)) | mat("door", color=(0.300, 0.400, 0.390), roughness=0.7)
+vent = box(0.9, 0.06, 0.6, at=(-0.6, -1.32, 1.9)) | mat("asphalt", color=(0.200, 0.190, 0.180), roughness=0.9)
+pane = box(0.9, 0.06, 0.6, at=(0.5, 1.32, 1.8)) | mat("asphalt", color=(0.200, 0.190, 0.180), roughness=0.9)

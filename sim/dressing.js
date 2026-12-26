@@ -134,7 +134,7 @@ export function dressRoofs(buildings) {
         return
       }
     }
-    place(['stairhouse', 3.8, 3], 12)
+    place([building.seed % 5 < 2 ? 'stairhouse_tank' : 'stairhouse', 3.8, 3], 12)
     if (kind === 'tower' ? rnd() < 0.6 : rnd() < 0.12) place(['antenna', 2, 2])
     const amount = Math.min(9, Math.round(4 * hx * hy / 38))
     for (let i = 0; i < amount; i++) place(draw())

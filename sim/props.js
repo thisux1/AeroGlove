@@ -1,9 +1,13 @@
 // What stands and drives in the city: cars, trees, lamps, things on roofs. The models come from
 // tools/props.mjs in one file, and one draw call shows all of them.
 import * as THREE from 'three'
+import { GLSL } from './facade.js'
 
 /** What the shader does with a part, by the name of its material. */
-const PARTS = { paint: 1, glass: 2, lamp: 3, leaf: 4, leaf_dark: 4, leaf_light: 4 }
+const PARTS = {
+  paint: 1, glass: 2, lamp: 3, leaf: 4, leaf_dark: 4, leaf_light: 4,
+  concrete: 5, render: 5, stone: 5, plaster: 5, plaster2: 5, case: 6, bone: 6, tank: 6, tank_lid: 6, pvc: 6, door: 6,
+}
 
 /** Reads sim/props.glb: name -> geometry in metres of the city, front towards -z. */
 export async function loadProps(url) {
@@ -55,9 +59,25 @@ function assemble(parts) {
 /** `time` is a uniform: leaves sway with it. */
 export function propMaterial(time) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })
+  // What rain and dust do to concrete (5) and to painted sheet and plastic (6), each copy its own way.
+  const weather = `
+    if (vPart > 4.5) {
+      vec3 face = abs(vFace);
+      bool level = face.y > 0.7;
+      vec2 at = level ? vSpot.xz : vec2(face.x > face.z ? vSpot.z : vSpot.x, vSpot.y);
+      vec2 own = at + vCopy;
+      float wall = vPart < 5.5 ? 1.0 : 0.45, pixel = max(fwidth(at.x), fwidth(at.y));
+      float blotch = noise(own * 0.9) * 0.65 + mix(0.5, noise(own * 3.7), clamp(1.4 - pixel * 3.0, 0.0, 1.0)) * 0.35;
+      float dirt = 0.42 * (blotch - 0.42);
+      if (!level) {
+        float run = noise(vec2(own.x * 5.0, own.y * 0.35)) * noise(vec2(own.x * 1.6, 3.0));
+        dirt += mix(0.12, run, clamp(1.5 - pixel * 4.0, 0.0, 1.0)) * 0.7 + 0.34 * exp(-vSpot.y * 3.0);
+      }
+      diffuseColor.rgb *= 1.0 - wall * clamp(dirt, -0.12, 0.6) * vec3(0.92, 1.0, 1.1);
+    }`
   material.onBeforeCompile = shader => {
     shader.uniforms.time = time
-    shader.vertexShader = `attribute float part;\nvarying float vPart;\nvarying vec3 vTint;\nuniform float time;\n${shader.vertexShader}`
+    shader.vertexShader = `attribute float part;\nvarying float vPart;\nvarying vec3 vSpot;\nvarying vec3 vFace;\nvarying vec2 vCopy;\nuniform float time;\n${shader.vertexShader}`
       // Only `paint` takes the colour of the copy.
       .replace('#include <color_vertex>', `
         vPart = part;
@@ -66,17 +86,21 @@ export function propMaterial(time) {
           if (part > 0.5 && part < 1.5) vColor.rgb = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
         #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (part > 3.5) {
+        vSpot = position;
+        vFace = normal;
+        vCopy = batchingMatrix[3].xz * 0.37;
+        if (part > 3.5 && part < 4.5) {
           vec3 root = batchingMatrix[3].xyz;
           float sway = sin(time * 1.3 + root.x * 0.21 + root.z * 0.17) + 0.5 * sin(time * 2.9 + root.z * 0.4 + position.y);
           transformed.xz += vec2(0.7, 0.5) * sway * 0.006 * max(0.0, position.y - 1.5);
         }`)
-    shader.fragmentShader = `varying float vPart;\n${shader.fragmentShader}`
+    shader.fragmentShader = `varying float vPart;\nvarying vec3 vSpot;\nvarying vec3 vFace;\nvarying vec2 vCopy;\n${GLSL}${shader.fragmentShader}`
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${weather}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPart > 0.5 && vPart < 1.5 ? 0.42 : vPart > 1.5 && vPart < 2.5 ? 0.08 : roughness;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (vPart > 2.5 && vPart < 3.5) totalEmissiveRadiance += vec3(1.0, 0.66, 0.34) * 1.6;
         // Light that comes through the leaves.
-        if (vPart > 3.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.15, 0.06);`)
+        if (vPart > 3.5 && vPart < 4.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.15, 0.06);`)
   }
   return material
 }

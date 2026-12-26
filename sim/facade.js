@@ -119,6 +119,16 @@ vec3 glow = vec3(0.0);
     wall *= 0.88 + 0.22 * stain;
     if (kind < 4.5) {
       wall *= 0.9 + 0.2 * mix(0.5, noise(at * 9.0), clamp(0.12 / far, 0.0, 1.0));
+      // Bitumen in sheets, bare screed, a pale coat or the red one, by building.
+      float type = fract(seed * 0.1373);
+      wall *= type < 0.32 ? vec3(0.56, 0.56, 0.58) : type < 0.62 ? vec3(1.0) : type < 0.84 ? vec3(1.3, 1.3, 1.28) : vec3(1.02, 0.62, 0.5);
+      if (type < 0.32) {
+        float seen = clamp(1.6 - w.x / 0.2, 0.0, 1.0);
+        wall *= 1.0 + seen * (0.24 * (hash(vec2(floor(at.x), seed)) - 0.5) - 0.3 * cover(fract(at.x), 0.0, 0.06, w.x));
+      }
+      // Where water stands after rain, and the rim that it leaves.
+      float pool = noise(at * 0.27 + seed) + 0.12 * noise(at * 1.9);
+      wall *= 1.0 - 0.2 * smoothstep(0.6, 0.68, pool) - 0.12 * (smoothstep(0.56, 0.6, pool) - smoothstep(0.6, 0.66, pool));
     } else if (kind > 5.5 && kind < 6.5) {
       // Terracotta tiles: courses up the slope, each tile a half round.
       float row = floor(at.y / 0.34), across = at.x / 0.24 + 0.5 * mod(row, 2.0);
