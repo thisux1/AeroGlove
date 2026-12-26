@@ -27,7 +27,7 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
 ### ❯ simulator
 
 <div align="center">
-  <img src="./docs/simulator.webp?v=6" alt="Immersive mode: a small drone flies through hoops over a city, steered by tilting a phone" width="100%"/>
+  <img src="./docs/simulator.webp?v=7" alt="Immersive mode: a small drone flies through hoops over a city, steered by tilting a phone" width="100%"/>
 </div>
 
 Fly without the hardware, on a phone or a computer: **<https://aeroglove.pages.dev>**. The page
@@ -76,7 +76,7 @@ On the computer, `python -m http.server` is enough: open <http://localhost:8000/
 | `C` | Camera behind or on board, in immersive mode |
 
 <div align="center">
-  <img src="./docs/simulator-panel.webp?v=6" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
+  <img src="./docs/simulator-panel.webp?v=7" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
 </div>
 
 The side panel follows the signal from hand to radio to drone. Break it anywhere: unplug the
@@ -379,11 +379,12 @@ sim/            simulator
   phone.js · cockpit.js     phone as the glove, immersive mode
   glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
-  scene.js · model.js · sparks.js · sound.js       cameras, drone and glove, what is heard
+  scene.js · chase.js · governor.js     cameras, and how sharp the picture is
+  model.js · sparks.js · sound.js       drone and glove, what is heard
   course.js · coach.js · save.js                   hoops and laps, hints, best lap
   attic.js · solids.js · interior.js · air.js      the attic and its light
   plan.js                   the city as data, for the picture and for the walls
-  city.js · sky.js          puts the city together and lights it
+  city.js · sky.js · grain.js       puts the city together, lights it and roughens it
   buildings.js · facade.js · streets.js · river.js · gardens.js      what it is built of
   trees.js · props.js · dressing.js      what stands in it
   traffic.js · traffic-view.js · people.js · birds.js · shade.js      what moves in it, and its shadows

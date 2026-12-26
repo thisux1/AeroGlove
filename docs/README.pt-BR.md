@@ -27,7 +27,7 @@ lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroP
 ### ❯ simulador
 
 <div align="center">
-  <img src="./simulator.webp?v=6" alt="Modo imersivo: um drone pequeno passa por aros sobre uma cidade, pilotado pela inclinação de um celular" width="100%"/>
+  <img src="./simulator.webp?v=7" alt="Modo imersivo: um drone pequeno passa por aros sobre uma cidade, pilotado pela inclinação de um celular" width="100%"/>
 </div>
 
 Voe sem o hardware, no celular ou no computador: **<https://aeroglove.pages.dev>**. A página
@@ -76,7 +76,7 @@ No computador, `python -m http.server` basta: abra <http://localhost:8000/sim/>.
 | `C` | Câmera atrás ou a bordo, no modo imersivo |
 
 <div align="center">
-  <img src="./simulator-panel.webp?v=6" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
+  <img src="./simulator-panel.webp?v=7" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
 </div>
 
 O painel lateral segue o sinal: mão, rádio, drone. Quebre onde quiser: desconecte o sensor,
@@ -379,11 +379,12 @@ sim/            simulador
   phone.js · cockpit.js     celular como luva, modo imersivo
   glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
-  scene.js · model.js · sparks.js · sound.js       câmeras, drone e luva, o que se ouve
+  scene.js · chase.js · governor.js     câmeras, e quão nítida é a imagem
+  model.js · sparks.js · sound.js       drone e luva, o que se ouve
   course.js · coach.js · save.js                   aros e voltas, dicas, recorde
   attic.js · solids.js · interior.js · air.js      o sótão e a luz dele
   plan.js                   a cidade como dados, para o desenho e para as paredes
-  city.js · sky.js          monta e ilumina a cidade
+  city.js · sky.js · grain.js       monta a cidade, ilumina e dá textura
   buildings.js · facade.js · streets.js · river.js · gardens.js      do que ela é feita
   trees.js · props.js · dressing.js      o que fica nela
   traffic.js · traffic-view.js · people.js · birds.js · shade.js      o que anda nela, e as sombras

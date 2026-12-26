@@ -30,4 +30,5 @@ Driver, taken from [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/
 - `sim/props.glb`: `tools/props.mjs`, from the models in `tools/props/`
 - `sim/light.webp`, `sim/light.json`: `tools/bake.mjs`
 - Every sound: `sim/sound.js` makes it while it plays
+- Grain of the walls, streets and roofs: `sim/grain.js`, when the page opens
 - Buildings, streets, trees, people, attic and drone: drawn by the code in `sim/`
