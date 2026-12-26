@@ -21,6 +21,7 @@ const signal = ({ x, y, heading }) => ({ name: 'signal', at: [x, y, 0], turn: he
 
 export const city = {
   hoops: CITY_HOOPS,
+  rescue: { after: 1.5, start: { at: [0, 0, 0.8], heading: 0 } }, // a crash costs time, not the lap
   far: 130,
   exposure: 1.12,
   orbit: { from: [1.2, 0.7, 2.6], most: 14 },

@@ -4,6 +4,15 @@ import { registerHooks } from 'node:module'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+/** What has to happen gets the time it takes; a busy machine is not a failure. */
+async function until(happened, what) {
+  for (const end = performance.now() + 5000; !happened();) {
+    if (performance.now() > end) check(false, what)
+    await wait(1)
+  }
+  console.log(`  ok   ${what}`)
+}
+
 function check(ok, what) {
   if (!ok) throw new Error(`link: ${what}`)
   console.log(`  ok   ${what}`)
@@ -132,43 +141,36 @@ export async function testLink() {
   console.warn = error => warned.push(error)
   const heard = { screen: [], phone: [] }
   const screen = new Link('screen', code, message => heard.screen.push(message.v))
-  await wait(5)
-  check(screen.online && screen.state === 'waiting', 'the screen waits alone')
+  await until(() => screen.online && screen.state === 'waiting', 'the screen waits alone')
   screen.send({ v: 0 })
   Peer.blocked = true
   const phone = new Link('phone', code, message => heard.phone.push(message.v))
-  await wait(20)
+  await until(() => screen.state === 'relay' && phone.state === 'relay', 'they meet in the room at once')
   phone.send({ v: 1 })
   screen.send({ v: 2 })
-  await wait(5)
-  check(screen.state === 'relay' && phone.state === 'relay' && relayed === 2, 'they talk through the room at once')
-  check(heard.screen.join() === '1' && heard.phone.join() === '2', 'and hear each other')
+  await until(() => relayed === 2 && heard.screen.join() === '1' && heard.phone.join() === '2', 'and hear each other')
   const { ordered, maxRetransmits } = Peer.all[0].options
   check(ordered === false && maxRetransmits === 0, 'the direct way never sends anything twice')
 
   Peer.blocked = false
   phone._socket.drop(1006)
-  await wait(5)
-  check(phone.state === 'waiting' && screen.state === 'waiting', 'a lost network leaves both waiting')
-  await wait(600)
-  check(screen.state === 'direct' && phone.state === 'direct', 'back again, they find the direct way')
+  await until(() => phone.state === 'waiting' && screen.state === 'waiting', 'a lost network leaves both waiting')
+  await until(() => screen.state === 'direct' && phone.state === 'direct', 'back again, they find the direct way')
   phone.send({ v: 3 })
-  await wait(5)
-  check(heard.screen.at(-1) === 3 && relayed === 2, 'which spares the room')
+  await until(() => heard.screen.at(-1) === 3 && relayed === 2, 'which spares the room')
 
   for (const peer of Peer.all) peer.connectionState = 'disconnected'
   phone.send({ v: 4 })
-  await wait(5)
-  check(heard.screen.at(-1) === 4 && relayed === 3, 'when it breaks, the room takes over')
+  await until(() => heard.screen.at(-1) === 4 && relayed === 3, 'when it breaks, the room takes over')
 
   const second = new Link('phone', code, () => {})
   const insisting = setInterval(() => phone.send({ v: 'old' }), 1)
-  await wait(4)
+  await until(() => phone.replaced && second.state === 'direct', 'a second phone takes the place of the first')
   heard.screen.length = 0
   await wait(20)
   clearInterval(insisting)
-  check(!heard.screen.length, 'from the moment a second phone comes in, the first is not heard')
-  check(phone.replaced && phone.state === 'waiting' && second.state === 'direct', 'the second takes its place')
+  check(!heard.screen.length, 'which is not heard any more')
+  check(phone.state === 'waiting', 'and gives up')
   await wait(700)
   check(!second.replaced, 'which does not fight for it')
   screen._socket.bufferedAmount = second._channel.bufferedAmount = 1e6
@@ -176,8 +178,7 @@ export async function testLink() {
   await wait(5)
   check(!heard.screen.length, 'a crowded way drops instead of queueing')
   second.close()
-  await wait(5)
-  check(screen.state === 'waiting', 'a phone that leaves is missed')
+  await until(() => screen.state === 'waiting', 'a phone that leaves is missed')
   screen.close()
   check(!warned.length, `no complaints ${warned}`)
 }

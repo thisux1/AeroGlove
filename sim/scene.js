@@ -244,6 +244,10 @@ export function createFlightView(canvas, place) {
       sparks.update(dt, pixels)
       renderer.render(scene, camera)
     },
+    /** The drone is somewhere else all of a sudden, and the camera with it. */
+    jump() {
+      if (mode !== 'free') camera.userData.snap = true
+    },
     /** A hoop was flown through. */
     bump(i) {
       rings[i].scale.setScalar(1.16)

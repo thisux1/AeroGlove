@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
 import { testAttic } from './attic.mjs'
 import { testBluetooth } from './bluetooth.mjs'
-import { testCity } from './city.mjs'
+import { testCity, testCrash } from './city.mjs'
 import './course.mjs'
 import { testLink } from './link.mjs'
 import { flyLap, flyWithPhone, leanIntoCurves } from './phone.mjs'
@@ -148,6 +148,7 @@ const parts = {
   sensors: testSensors,
   attic: async () => testAttic((await simulator()).pyimport('room')),
   city: () => testCity(simulator),
+  crash: () => testCrash(simulator),
   traffic: testTraffic,
 }
 const wanted = process.argv.slice(2)

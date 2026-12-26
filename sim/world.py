@@ -171,6 +171,32 @@ class World:
         if cut:
             self.air.ble_drop()
 
+    def revive(self, pos, yaw):
+        """
+        The drone hovers at `pos` as if it had never hit anything, and both boards go on from
+        there, whatever was pressed or shaken since. A game may do this; no real drone does.
+        """
+        craft, glove, receiver = self.craft, self.glove, self.receiver
+        if craft.flightmode == 0:
+            yaw = craft._home_yaw  # there the sticks refer to it
+        craft.crashed, craft.state = False, quad.FLYING
+        craft.pos, craft.vel, craft.rate = list(pos), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        craft.q = [cos(yaw / 2), 0.0, 0.0, sin(yaw / 2)]
+        craft.motors = [quad.HOVER] * 4
+        craft._target_z, craft._target_yaw = pos[2], yaw
+        receiver.airborne = True
+        if receiver.brake:  # or the jump would look like a wall rushing in
+            receiver.brake = type(receiver.brake)(receiver.brake._sensor)
+        glove.logic = type(glove.logic)()
+        glove.logic.flying = True
+        glove.logic._was_pressed = glove.logic._landed_on_press = glove._button.pressed
+        # The jerk that was meant to take off again must not land it.
+        glove.flick._cooldown_ms = glove.flick.COOLDOWN_MS
+
+    def change_battery(self):
+        self.craft.charge = 1.0
+        self.receiver.battery = type(self.receiver.battery)()
+
     @property
     def seconds(self):
         return self.hw.clock.us / 1000000

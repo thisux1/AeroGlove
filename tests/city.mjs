@@ -51,3 +51,12 @@ export async function testCity(simulator) {
   const lap = flyLap(page, { hoops: CITY_HOOPS, limit: 150, streets: true, speed: 1.6 })
   console.log(`  city lap by phone ${lap.toFixed(1)} s, ${((performance.now() - started) / 1000).toFixed(1)} s to simulate`)
 }
+
+/** A crash on the way costs time, not the lap, even with a jerk of the hand before the drone is back. */
+export async function testCrash(simulator) {
+  const mp = await simulator(), page = mp.pyimport('browser')
+  page.place(JSON.stringify(flightPlan()))
+  const crash = () => mp.runPython('import browser\nbrowser._world.craft.crashed = True\nbrowser._world.craft.state = "idle"')
+  const lap = flyLap(page, { hoops: CITY_HOOPS, limit: 170, streets: true, speed: 1.6, crash, crashAt: 5 })
+  console.log(`  city lap with a crash ${lap.toFixed(1)} s`)
+}

@@ -52,6 +52,16 @@ export class Course {
     this._was = null
   }
 
+  /** The hoop flown through last in this lap, or null. */
+  get last() {
+    return this.startedAt === null ? null : this.hoops.at(this.next - 1)
+  }
+
+  /** The drone was put somewhere else: the way there is not a flight through anything. */
+  jump() {
+    this._was = null
+  }
+
   /** Returns 'hoop', 'lap' or 'best' when something was scored, otherwise null. */
   update(position, t) {
     const from = this._was

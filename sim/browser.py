@@ -1,6 +1,7 @@
 """Bridge between the page and the World: plain numbers in, one JSON string out."""
 
 import json
+from math import pi
 
 import room
 
@@ -92,6 +93,16 @@ def flick():
 def drain():
     """Leave enough for the warning, and half a minute later for the landing."""
     _world.craft.charge = min(_world.craft.charge, 0.13)
+
+
+def revive(x, y, z, heading):
+    """After a crash, hover here with a fresh battery. `heading` in degrees to the left of x."""
+    _world.revive((x, y, z), heading * pi / 180)
+    _world.change_battery()
+
+
+def recharge():
+    _world.change_battery()
 
 
 def faults(loss, cut, imu_unplugged):

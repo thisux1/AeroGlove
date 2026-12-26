@@ -41,6 +41,7 @@ let state = null
 let sim = null
 let flight = null
 let flyingSince = null
+let crashedAt = null
 let sensorSilent = false
 let turnedInFlight = false
 let link = null // to a phone that is the glove of this screen
@@ -126,6 +127,8 @@ async function boot() {
     start: (...args) => python.start(...args),
     place: plan => python.place(JSON.stringify(plan)),
     drain: () => python.drain(),
+    revive: ({ at, heading }) => python.revive(...at, heading),
+    recharge: () => python.recharge(),
     frame: (...args) => JSON.parse(python.frame(...args)),
     motion: (...reading) => python.motion(...reading),
     flick: () => python.flick(),
@@ -161,7 +164,8 @@ const spent = s => s.crashed || (s.state === 'idle' && Boolean(s.drone?.empty))
 
 function restartIfSpent() {
   if (!state || !spent(state)) return false
-  restart()
+  if (state.crashed && place.rescue) rescue()
+  else restart()
   return true
 }
 
@@ -362,7 +366,11 @@ function advance(ticks, dt) {
   state = sim.frame(ticks, ...readHand(dt),
     input.up || far.up || keys.has('KeyR'), input.down || far.down || keys.has('KeyF'),
     input.action || far.action || keys.has('Space'))
-  if (state.crashed && !was?.crashed) buzz(120)
+  if (state.crashed && !was?.crashed) {
+    crashedAt = state.t
+    buzz(120)
+  }
+  if (state.crashed && place.rescue && state.t - crashedAt > place.rescue.after) rescue()
   // What a vibration motor on the glove's ALERT_PIN would do.
   if (state.alert && !was?.alert) buzz(state.drone?.braking ? 40 : 100)
   if (state.drone?.low && was?.drone && !was.drone.low) sound.chime([-5, -12])
@@ -374,12 +382,21 @@ function advance(ticks, dt) {
   if (scored) {
     flight.bump(hoop)
     sound.chime(scored === 'hoop' ? [7] : scored === 'lap' ? [7, 12] : [7, 12, 16, 19])
+    if (scored !== 'hoop' && place.rescue) sim.recharge() // a slow lap takes half a battery
     buzz(scored === 'hoop' ? 15 : 40)
   }
   if (scored === 'best') {
     store.set(bestKey, course.best)
     showBest()
   }
+}
+
+/** Back in the air at the last hoop, while the clock of the lap runs on. */
+function rescue() {
+  sim.revive(course.last ?? place.rescue.start)
+  state = sim.frame(0, 0, 0, 0, false, false, false) // or this picture would still show the crash
+  course.jump()
+  flight.jump()
 }
 
 function buzz(ms) {
@@ -396,7 +413,7 @@ function message(s) {
   }
   if (link && settling()) return 'settle'
   if (settling()) return !touch ? 'calibrating' : innerHeight > innerWidth ? 'settlePortrait' : 'settle'
-  if (s.crashed) return 'crashed'
+  if (s.crashed) return place.rescue ? 'crashedBack' : 'crashed'
   if (($('unplug').checked || sensorSilent) && s.state !== 'idle') return link && sensorSilent ? 'phoneLost' : 'imuLost'
   if (!s.ready) return cockpit.on ? 'calibratingPhone' : 'calibrating'
   if (s.link === 'hold') return 'holding'
@@ -429,7 +446,7 @@ function showStage(s) {
   const known = what.startsWith('flying') && performance.now() - flyingSince > HINT_MS
   document.querySelector('header').classList.toggle('quiet', known)
   document.body.classList.toggle('flying', flying)
-  const action = s.crashed ? 'again' : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'
+  const action = s.crashed ? (place.rescue ? 'resume' : 'again') : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'
   setText('actionLabel', t(action))
   $('pairing').hidden = what !== 'scan'
   if (link) tellPhone(what, action, s.state === 'idle')

@@ -159,8 +159,11 @@ export function leanIntoCurves(page) {
   return [right, left]
 }
 
-/** A whole lap through the hoops, steered only by moving the phone and by two buttons. */
-export function flyLap(page, { hoops, limit = 90, ...style } = {}) {
+/**
+ * A whole lap through the hoops, steered only by moving the phone and by two buttons. `crash`
+ * is called once, on the way to hoop number `crashAt`, and the drone goes on from the last hoop.
+ */
+export function flyLap(page, { hoops, limit = 90, crash = null, crashAt = null, ...style } = {}) {
   const phone = new Phone({ screenAngle: 90, elevation: 50 })
   const imu = new PhoneImu()
   const pilot = new Pilot(phone, { hoops, ...style })
@@ -172,7 +175,7 @@ export function flyLap(page, { hoops, limit = 90, ...style } = {}) {
     imu.onMotion(motion, phone.t * 1000)
   }
   page.start('espnow', 1)
-  let state = null, press = {}, aloft = false
+  let state = null, press = {}, aloft = false, down = null
   for (let i = 0; i < limit * 50; i++) {
     const { orientation, motion } = phone.step(1 / 50)
     imu.onOrientation(orientation)
@@ -181,6 +184,19 @@ export function flyLap(page, { hoops, limit = 90, ...style } = {}) {
     page.motion(...hand.imu)
     state = JSON.parse(page.frame(2, hand.roll, hand.pitch, hand.yaw, Boolean(press.up), Boolean(press.down), false))
     if (i === 100) phone.flickAt = phone.t
+    if (crash && down === null && course.next === crashAt && course.startedAt !== null) {
+      crash()
+      down = state.t
+      phone.flickAt = phone.t + 0.8 // out of habit, before the drone is back
+      phone.target = [0, 0, phone.target[2]]
+      continue
+    }
+    if (state.crashed && down !== null && state.t - down < 3) {
+      if (state.t - down < 1.5) continue
+      page.revive(...course.last.at, course.last.heading)
+      course.jump()
+      continue
+    }
     check(!state.crashed, `crashed on the way to hoop ${course.next + 1}, at ${state.pos.map(v => v.toFixed(2))}`)
     aloft ||= state.pos[2] >= 0.6
     if (state.state !== 'flying' || !aloft) continue
