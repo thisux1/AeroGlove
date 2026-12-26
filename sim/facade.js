@@ -190,13 +190,13 @@ vec3 glow = vec3(0.0);
       float seen = clamp(1.5 - far / 0.05, 0.0, 1.0);
       wall *= mix(1.0, 0.88 + 0.24 * hash(floor(brick) + seed), seen);
       wall = mix(wall, wall * 0.6 + 0.09, seen * (1.0 - smoothstep(0.006, 0.02, min(edge.x, edge.y))));
-      lean = skin.xy * 0.5 + 0.8 * seen * bevel(fract(brick) * vec2(0.46, 0.16), vec2(0.46, 0.16), 0.026);
+      lean = skin.xy * 0.5 + 0.8 * seen * bevel(fract(brick) * vec2(0.46, 0.16), vec2(0.46, 0.16), 0.026, far);
     } else if (kind > 1.5 && kind < 2.5) {
       vec2 slab = vec2(at.x / bay, (at.y - rise) / storey);
       vec2 edge = min(fract(slab), 1.0 - fract(slab)) * cell;
       float seen = clamp(1.4 - far / 0.3, 0.0, 1.0);
       wall *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.05 + far, min(edge.x, edge.y))) * seen;
-      lean = skin.xy * 0.5 + 0.7 * seen * bevel(fract(slab) * cell, cell, 0.09);
+      lean = skin.xy * 0.5 + 0.7 * seen * bevel(fract(slab) * cell, cell, 0.09, far);
     } else if (kind > 2.5) {
       // Spandrels weather unevenly.
       float each = hash(vec2(id.x * 0.37, id.y) + seed);

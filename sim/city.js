@@ -62,9 +62,9 @@ export const city = {
       return mesh
     }
     const walls = landmark(layBuildings(plan.buildings)), ground = layStreets(), light = skyMap(plan.solids, SCALE)
-    const river = layRiver(ground, walls, SUN.towards, dome.material.uniforms.map.value), gardens = buildGardens({ sky: light })
+    const river = layRiver(ground, walls, SUN.towards, dome.material.uniforms.map.value), gardens = buildGardens({ sky: light, grain })
     add(walls.geometry(), facadeMaterial(SUN.towards, grain))
-    add(ground.geometry(), groundMaterial(light), false)
+    add(ground.geometry(), groundMaterial(light, grain), false)
     add(river.solid.geometry, river.solid.material)
     add(river.water.geometry, river.water.material, false)
     town.add(gardens.group)

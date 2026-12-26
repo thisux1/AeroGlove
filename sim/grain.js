@@ -109,10 +109,11 @@ vec4 grain(vec2 at, float layer) {
   vec4 g = texture(grainMap, vec3(at / ${METRES.toFixed(1)}, layer));
   return vec4(g.xy * 2.0 - 1.0, g.zw);
 }
-/** The slope that the edges give to a block, a brick or a slab: \`at\` from 0 to \`size\` on it, both in metres. */
-vec2 bevel(vec2 at, vec2 size, float wide) {
+/** The slope that the edges give to a block, a brick or a slab: at goes from 0 to size on it, in metres like the pixel. */
+vec2 bevel(vec2 at, vec2 size, float real, float pixel) {
+  float wide = max(real, 1.5 * pixel);
   vec2 near = 1.0 - smoothstep(vec2(0.0), vec2(wide), at), far = 1.0 - smoothstep(vec2(0.0), vec2(wide), size - at);
-  return near - far;
+  return (near - far) * real / wide;
 }
 vec3 leaning(vec3 normal, vec3 eye, vec2 at, vec2 lean) {
   vec3 across = cross(dFdy(eye), normal), along = cross(normal, dFdx(eye));

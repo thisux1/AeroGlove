@@ -564,6 +564,7 @@ const GARDEN = `
     float w = max((slope.x + slope.y) * 0.6, 1e-4);
     float near = clamp(1.7 - px / 0.035, 0.0, 1.0);
     float dark = paved(town, w), tone = 1.0, joint = 0.0;
+    lean = vec2(0.0);
     if (near > 0.0) {
       // Small stones laid by hand: the closest of the jittered centres around.
       vec2 cell = town / 0.15, base = floor(cell);
@@ -581,31 +582,32 @@ const GARDEN = `
       dark = mix(dark, stone, near);
       tone = mix(1.0, 0.82 + 0.36 * hash(id + 5.0), near);
       joint = near * (1.0 - smoothstep(0.03, 0.03 + 1.5 * px / 0.15, second - first));
+      // Each stone is worn round and sits its own way.
+      lean = near * (0.7 * (mine - cell) + 0.16 * (vec2(hash(id + 9.0), hash(id + 27.0)) - 0.5));
     }
     vec3 bone = vec3(0.55, 0.5, 0.4), basalt = vec3(0.046, 0.045, 0.044);
     vec3 color = mix(bone, basalt, dark) * tone;
     color = mix(color, vec3(0.13, 0.115, 0.09), joint * 0.6);
     // Wear, in wide soft patches.
-    color *= 0.88 + 0.22 * (noise(town * 0.09) * 0.6 + noise(town * 0.55) * 0.4);
+    color *= 0.99 + 0.8 * (broad.z - 0.47) + 0.35 * (skin.z - 0.47);
+    matte = 0.9 - 0.25 * dark;
     diffuseColor.rgb = color;
   } else if (kind > 10.5) {
-    float seen = clamp(1.6 - px / 0.03, 0.0, 1.0);
-    float pebble = noise(town / 0.07);
-    float patchy = noise(town * 0.5) * 0.6 + noise(town * 2.3) * 0.4;
-    diffuseColor.rgb *= 0.82 + 0.34 * patchy + 0.55 * seen * (pebble - 0.5);
+    diffuseColor.rgb *= (0.99 + 0.9 * (broad.z - 0.47)) * (1.0 + 1.7 * (skin.z - 0.47));
+    lean = skin.xy * 0.8;
   }
 }
 `
 
 /** The material of the streets, so that light and haze match, with the paints of the gardens on top. */
-function gardenMaterial(sky) {
-  const material = groundMaterial(sky)
+function gardenMaterial(sky, grain) {
+  const material = groundMaterial(sky, grain)
   const streets = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     streets(shader, renderer)
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${PAVING}\nvoid main() {`)
-      .replace('#include <lights_physical_fragment>', `${GARDEN}\n#include <lights_physical_fragment>`)
+      .replace('float roughnessFactor = matte;', `${GARDEN}\nfloat roughnessFactor = matte;`)
   }
   material.customProgramCacheKey = () => 'gardens'
   Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
@@ -618,13 +620,13 @@ function gardenMaterial(sky) {
  * `sky` is the sky map of the streets. Everything is in the axes of the scene and in metres of
  * the city, so the group goes where the streets go. `update` takes the time in seconds.
  */
-export function buildGardens({ sky }) {
+export function buildGardens({ sky, grain }) {
   const ground = new Mesher(), mesh = new Mesher()
   layGround(ground)
   beds(mesh, ground)
   for (const make of [fountain, obelisk, colonnade, pergola, lakeside, footbridge, bandstand, playground]) make(mesh)
 
-  const time = { value: 0 }, material = gardenMaterial(sky), group = new THREE.Group()
+  const time = { value: 0 }, material = gardenMaterial(sky, grain), group = new THREE.Group()
   const add = (geometry, look, { cast = false, receive = true } = {}) => {
     const thing = new THREE.Mesh(geometry, look)
     Object.assign(thing, { castShadow: cast, receiveShadow: receive })

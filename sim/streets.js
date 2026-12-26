@@ -2,6 +2,7 @@
 // buildings leave to each spot. As with the walls, the shader draws the detail.
 import * as THREE from 'three'
 import { GLSL } from './facade.js'
+import { GRAIN, GRAIN_GLSL } from './grain.js'
 import { blocks, PARK, RIVER, ROADS, SQUARE } from './plan.js'
 
 export const GROUND = { pavement: 0, street: 1, avenue: 2, crossing: 3, grass: 4, paving: 5 }
@@ -156,20 +157,48 @@ export function skyMap(boxes, scale) {
   return texture
 }
 
+// Leaves `lean` and `matte`, the slope and the roughness, for the light.
 const PAINT = `
+vec2 lean = vec2(0.0);
+float matte = roughness;
+float coat = vRoad.w > 10.5 ? ${GRAIN.gravel}.0 : vRoad.w > 0.5 && vRoad.w < 3.5 ? ${GRAIN.asphalt}.0 : ${GRAIN.stone}.0;
+vec4 skin = grain(vTown, coat), broad = grain(vTown.yx / 7.3, coat);
 {
   float across = vRoad.x, down = vRoad.y, len = vRoad.z, kind = vRoad.w;
   vec2 w = max(fwidth(vRoad.xy), vec2(1e-4));
   vec2 town = vTown;
   float far = max(fwidth(town.x), fwidth(town.y));
   vec3 base = diffuseColor.rgb;
-  float patchy = noise(town * 0.11) * 0.6 + noise(town * 0.6) * 0.4;
-  float grain = mix(0.5, noise(town * 14.0), clamp(0.09 / far, 0.0, 1.0));
   if (kind > 0.5 && kind < 3.5) {
-    base *= 0.78 + 0.34 * patchy + 0.22 * (grain - 0.5);
-    // Tyres polish two tracks in each lane.
+    float relief = 0.9;
+    base *= (0.95 + 1.1 * (broad.z - 0.47)) * (1.0 + 1.5 * (skin.z - 0.47));
+    matte = skin.w;
     if (kind < 2.5) {
       float half_ = kind < 1.5 ? 6.0 : 11.0, white = 0.0, yellow = 0.0;
+      // Tyres polish two tracks in each lane, and engines drip between them.
+      float lane = abs(across) - (kind < 1.5 ? 1.9 : abs(across) < 6.5 ? 4.45 : 8.75);
+      float track = 1.0 - smoothstep(0.12, 0.42, abs(abs(lane) - 0.82));
+      float drip = (1.0 - smoothstep(0.1, 0.5, abs(lane))) * smoothstep(0.35, 0.75, noise(vec2(across * 0.9, down * 0.23)));
+      base *= 1.0 + 0.09 * track - 0.2 * drip;
+      matte -= 0.1 * track + 0.12 * drip;
+      relief -= 0.35 * track;
+      // Where the road was opened and closed again: a darker, newer square with a seam of tar.
+      vec2 plot = vec2(floor(across / 3.0), floor(down / 8.0)), in_ = vec2(fract(across / 3.0) * 3.0, fract(down / 8.0) * 8.0);
+      float luck = hash(plot + floor(vTown.x / 90.0) * 7.0 + 3.0);
+      vec2 size = vec2(1.1 + 1.3 * hash(plot + 11.0), 1.6 + 4.6 * hash(plot + 29.0));
+      vec2 edge = min(in_ - 0.3, size - (in_ - 0.3));
+      float inner = min(edge.x, edge.y);
+      float mended = step(0.8, luck) * smoothstep(-far, far, inner);
+      base *= 1.0 - 0.2 * mended;
+      base *= 1.0 - 0.4 * step(0.8, luck) * (1.0 - smoothstep(0.03, 0.05 + far, abs(inner))) * clamp(0.12 / far, 0.0, 1.0);
+      // A manhole now and then, in the middle of a lane.
+      vec2 lid = vec2(lane, mod(down, 34.0) - 9.0);
+      float r = length(lid), iron = smoothstep(far, -far, r - 0.36) * step(8.0, min(down, len - down));
+      float bars = smoothstep(0.35, 0.65, abs(fract(lid.y / 0.09) - 0.5) * 2.0);
+      base = mix(base, vec3(0.075, 0.07, 0.065) * mix(1.0, 0.65 + 0.7 * bars, clamp(1.5 - far / 0.03, 0.0, 1.0)), iron);
+      base *= 1.0 - 0.45 * (1.0 - smoothstep(0.02, 0.04 + far, abs(r - 0.38))) * step(8.0, min(down, len - down));
+      matte = mix(matte, 0.5, iron);
+      relief *= 1.0 - iron;
       float end = min(down, len - down), side = abs(across);
       float dashes = cover(mod(down, 6.0), 0.0, 3.0, w.y) * step(7.0, end);
       if (kind < 1.5) {
@@ -182,18 +211,24 @@ const PAINT = `
       white += cover(mod(across + half_, 1.1), 0.25, 0.85, w.x) * cover(end, 1.2, 4.4, w.y) * step(side, half_ - 0.3);
       float incoming = step(0.0, (down < len * 0.5 ? 1.0 : -1.0) * across);
       white += cover(end, 5.3, 5.75, w.y) * incoming * step(0.2, side) * step(side, half_ - 0.3);
-      float worn = 0.62 + 0.3 * noise(town * 2.1);
+      float worn = clamp(0.77 + 1.5 * (skin.z - 0.47) + 0.6 * (broad.z - 0.47), 0.3, 0.95);
       base = mix(base, vec3(0.62, 0.6, 0.55), clamp(white, 0.0, 1.0) * worn);
       base = mix(base, vec3(0.6, 0.4, 0.1), clamp(yellow, 0.0, 1.0) * worn);
     }
+    lean = skin.xy * relief;
   } else if (kind < 0.5 || (kind > 4.5 && kind < 5.5)) {
     float slab = kind < 0.5 ? 1.2 : 1.8;
-    vec2 q = town / slab;
-    vec2 joint = min(fract(q), 1.0 - fract(q)) * slab;
+    vec2 q = town / slab, mine = floor(q), in_ = fract(q) * slab;
+    vec2 joint = min(in_, slab - in_);
     float seen = clamp(1.4 - far / 0.35, 0.0, 1.0);
-    base *= 0.84 + 0.2 * patchy + 0.14 * seen * (hash(floor(q)) - 0.5) + 0.1 * (grain - 0.5);
+    base *= (0.94 + 0.7 * (broad.z - 0.47) + 0.18 * seen * (hash(mine) - 0.5)) * (1.0 + 1.1 * (skin.z - 0.47));
     base *= 1.0 - 0.3 * seen * (1.0 - smoothstep(0.01, 0.045 + far, min(joint.x, joint.y)));
+    // No slab lies quite level.
+    lean = skin.xy * 0.45 + seen * (0.09 * (vec2(hash(mine + 5.0), hash(mine + 31.0)) - 0.5) + 0.6 * bevel(in_, vec2(slab), 0.05, far));
+    matte = skin.w;
   } else if (kind < 4.5) {
+    float patchy = noise(town * 0.11) * 0.6 + noise(town * 0.6) * 0.4;
+    float grain = mix(0.5, noise(town * 14.0), clamp(0.09 / far, 0.0, 1.0));
     // Mown in lanes there and back, which tells how fast one flies. Blades and daisies up close.
     float near_ = clamp(1.5 - far / 0.04, 0.0, 1.0), middle = clamp(1.5 - far / 0.22, 0.0, 1.0);
     base *= 0.66 + 0.5 * patchy + 0.24 * (grain - 0.5);
@@ -212,15 +247,17 @@ const PAINT = `
 }
 `
 
-/** Takes the sky map into the light of anything that stands on the ground. */
-export function groundMaterial(sky) {
+/** Takes the sky map into the light of anything that stands on the ground. `grain` is the picture of bakeGrain. */
+export function groundMaterial(sky, grain) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
   material.onBeforeCompile = shader => {
-    shader.uniforms.skyMap = { value: sky }
+    Object.assign(shader.uniforms, { skyMap: { value: sky }, grainMap: { value: grain } })
     shader.vertexShader = 'attribute vec4 road;\nvarying vec4 vRoad;\nvarying vec2 vTown;\n' + shader.vertexShader
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvRoad = road;\nvTown = vec2(-position.z, -position.x);')
-    shader.fragmentShader = `varying vec4 vRoad;\nvarying vec2 vTown;\nuniform sampler2D skyMap;\n${GLSL}` + shader.fragmentShader
+    shader.fragmentShader = `varying vec4 vRoad;\nvarying vec2 vTown;\nuniform sampler2D skyMap;\n${GLSL}${GRAIN_GLSL}` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${PAINT}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = matte;')
+      .replace('#include <normal_fragment_maps>', 'if (lean != vec2(0.0)) normal = leaning(normal, -vViewPosition, vTown, lean);')
       .replace('#include <aomap_fragment>', `
         float openSky = texture2D(skyMap, (vTown - vec2(${SKY_MAP.x.toFixed(1)}, ${SKY_MAP.y.toFixed(1)})) / ${SKY_MAP.metres.toFixed(1)} + 0.5).r;
         reflectedLight.indirectDiffuse *= openSky;
