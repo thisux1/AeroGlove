@@ -463,7 +463,9 @@ function lapNote({ gap }) {
 
 function note() {
   if (relayedSince !== null && performance.now() - relayedSince > RELAY_MS) return t('relayed')
-  return cockpit.failed ? `${t('dragInstead')} ${sensorNote(cockpit, t)}` : ''
+  if (!cockpit.failed) return ''
+  // Why there is no sensor is for the ground: in the air it would cover the drone.
+  return state.state === 'flying' ? t('dragInstead') : `${t('dragInstead')} ${sensorNote(cockpit, t)}`
 }
 
 function showStage(s) {
