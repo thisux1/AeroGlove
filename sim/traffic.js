@@ -548,7 +548,7 @@ export function createWalkers(seed = 2, avoid = []) {
     if (i < 26) {
       // Across the square: of many tries, the one that runs into the least.
       let best = Infinity
-      for (let n = 0; n < 60 && best > 0; n++) {
+      for (let n = 0; n < 200 && best > 0; n++) {
         const x = rnd(SQUARE.x[0] - 2, 12), y = rnd(SQUARE.y[0], 30)
         const tried = [x, Math.min(SQUARE.x[1] + 2, x + rnd(8, 44)), y, Math.min(SQUARE.y[1], y + rnd(8, 70))]
         const bad = bumps(tried, avoid)

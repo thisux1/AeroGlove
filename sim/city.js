@@ -17,7 +17,7 @@ import { foliageMaterial, growTrees } from './trees.js'
 const plan = layCity()
 const volumes = new Volumes(plan.solids)
 
-const signal = ({ x, y, heading }) => ({ name: 'signal', at: [x, y, 0], turn: heading + 180 })
+const signal = ({ x, y, heading }) => ({ name: 'signal', at: [x, y, 0], turn: heading - 90 })
 
 export const city = {
   hoops: CITY_HOOPS,

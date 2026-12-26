@@ -1,5 +1,5 @@
 // Shows traffic.js: one instanced draw per kind of vehicle, one for the soft shadows under
-// everything, one for the tail lights and one for the people.
+// everything, one for the tail lights, one for the traffic lights and one for the people.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ROAD_LEVEL } from './streets.js'
@@ -31,6 +31,31 @@ function vehicle(prop) {
   geometry.setAttribute('paint', new THREE.BufferAttribute(part.array.map(kind => kind === 1 ? 1 : kind === 2 ? 3 : 0), 1))
   geometry.deleteAttribute('part')
   return geometry
+}
+
+// By state of the light: green, amber, red. Any brighter and the tone mapping turns them white.
+const LIT = [[0.01, 0.62, 0.16], [1.1, 0.42, 0.01], [1, 0.02, 0.01]].map(color => new THREE.Color(...color))
+
+/** The lamp that is on, in both heads of every signal of tools/props/signal.sculta. */
+function signalLamps(lights, group) {
+  const mesh = instanced(box([0.03, 0.2, 0.2], [0, 0, 0], '#ffffff'), new THREE.MeshBasicMaterial(), lights.length * 2, group)
+  const shown = lights.map(() => null)
+  return () => {
+    let changed = false
+    lights.forEach(({ x, y, heading, state }, i) => {
+      if (shown[i] === state) return
+      shown[i] = state
+      changed = true
+      const ahead = [Math.cos(heading * RAD), Math.sin(heading * RAD)]
+      const put = (copy, left, back, middle, apart) => {
+        place(mesh, copy, x - ahead[1] * left - ahead[0] * back, y + ahead[0] * left - ahead[1] * back, middle + (state - 1) * apart, heading)
+        mesh.setColorAt(copy, LIT[state])
+      }
+      put(i * 2, 3.6, 0.17, 4.875, 0.225)
+      put(i * 2 + 1, 0, 0.28, 3.4, 0.2)
+    })
+    if (changed) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+  }
 }
 
 /** 48 triangles. */
@@ -113,7 +138,7 @@ export function createTrafficView(traffic, walkers, props) {
 
   const lamps = mergeGeometries([box([0.06, 0.13, 0.24], [0, 0, 1], '#ffffff'), box([0.06, 0.13, 0.24], [0, 0, -1], '#ffffff')])
   const tails = instanced(lamps, new THREE.MeshBasicMaterial(), vehicles.length, group)
-  const dim = new THREE.Color(0.2, 0.02, 0.015), bright = new THREE.Color(2.4, 0.16, 0.08)
+  const dim = new THREE.Color(0.2, 0.02, 0.015), bright = new THREE.Color(1.1, 0.02, 0.01)
   const lit = vehicles.map(v => {
     tails.setColorAt(v.id, dim)
     return false
@@ -123,7 +148,10 @@ export function createTrafficView(traffic, walkers, props) {
   people.forEach((w, i) => folk.setColorAt(i, paints[w.color]))
   const first = vehicles.length + PARKED.length
 
+  const showLights = signalLamps(traffic.lights, group)
+
   const draw = () => {
+    showLights()
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i], mesh = meshes[v.kind], [length] = SIZES[v.kind]
       place(mesh, slot[v.id], v.x, v.y, ROAD_LEVEL, v.heading)

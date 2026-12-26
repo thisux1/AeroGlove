@@ -7,6 +7,8 @@ const ahead = ROADS.filter(road => road.along === 'x'), across = ROADS.filter(ro
 const span = roads => [Math.min(...roads.map(r => r.at - r.road / 2)), Math.max(...roads.map(r => r.at + r.road / 2))]
 const WEST_EAST = span(across), SOUTH_NORTH = span(ahead)
 
+const SIDES = across.map(r => [r.at, r.road / 2]).sort((a, b) => a[0] - b[0]).map(([at, half], i, all) => i ? [all[i - 1][0] + all[i - 1][1] + 6, at - half - 6] : [0, 0])
+
 function onAsphalt(x, y) {
   for (const road of ahead) {
     const off = Math.abs(y - road.at)
@@ -14,10 +16,7 @@ function onAsphalt(x, y) {
     if (road.median) {
       if (x > -30 && x < 30) continue
       // The island runs between crossings and stops 6 m short of them.
-      const sides = across.map(r => [r.at, r.road / 2])
-      const next = sides.filter(([at]) => at > x).sort((a, b) => a[0] - b[0])[0]
-      const last = sides.filter(([at]) => at <= x).sort((a, b) => b[0] - a[0])[0]
-      if (off < road.median / 2 && next && last && x > last[0] + last[1] + 6 && x < next[0] - next[1] - 6) continue
+      if (off < road.median / 2 && SIDES.some(([a, b]) => x > a && x < b)) continue
     }
     return true
   }
@@ -76,7 +75,8 @@ function run(seed, seconds, rate) {
         const o = vehicles[j]
         if (overlap(v, length, width, o, ...SIZES[o.kind].slice(0, 2))) fail(time, `${name(v)} overlaps ${name(o)}`)
       }
-      for (const p of parked) if (overlap(v, length, width, p, p.length, p.width)) fail(time, `${name(v)} overlaps a parked ${p.kind} at ${p.x},${p.y}`)
+      // Less than 1 m between looks, and parked cars do not move.
+      if (step % 4 === 0) for (const p of parked) if (overlap(v, length, width, p, p.length, p.width)) fail(time, `${name(v)} overlaps a parked ${p.kind} at ${p.x},${p.y}`)
       const line = atLine(lights, v), prior = before.get(v)
       if (line && prior && prior[0] === line[0] && prior[1] <= 0 && line[1] > 0) {
         crossed++
