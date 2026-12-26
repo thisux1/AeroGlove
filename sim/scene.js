@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { Chase, ease } from './chase.js'
 import { HOOP_RADIUS } from './course.js'
 import { createGovernor } from './governor.js'
 import { buildDrone, buildHand } from './model.js'
@@ -14,8 +15,6 @@ const RAD = Math.PI / 180
 const toScene = ([x, y, z], out) => out.set(-y, z, -x)
 const fromScene = ({ x, y, z }) => [-z, -x, y]
 const toSceneQuaternion = ([w, x, y, z], out) => out.set(-y, z, -x, w)
-// Same share of the way per second at any frame rate.
-const ease = (rate, dt) => 1 - Math.exp(-rate * dt)
 
 // ---------------------------------------------------------------- Hoops
 
@@ -146,11 +145,9 @@ export function createFlightView(canvas, place) {
 
   const goal = new THREE.Vector3()
   const step = new THREE.Vector3()
-  const ahead = new THREE.Vector3()
+  const drift = new THREE.Quaternion()
+  const chase = new Chase(camera, place, fromScene)
   let mode = null
-  let heading = 0
-  let lean = 0
-  let nod = 0
   const still = new THREE.Quaternion() // where the camera looks, before it shakes
   let shake = 0 // from 0 to 1, after a crash
   let clock = 0
@@ -168,34 +165,7 @@ export function createFlightView(canvas, place) {
       camera.position.copy(orbit.target).add(step.set(...place.orbit.from))
       orbit.update()
     }
-    camera.userData.snap = true
-  }
-
-  function follow(dt, handRoll) {
-    ahead.set(0, 0, -1).applyQuaternion(drone.quaternion)
-    const nose = Math.asin(THREE.MathUtils.clamp(ahead.y, -1, 1))
-    const turn = Math.atan2(-ahead.x, -ahead.z)
-    const snap = camera.userData.snap
-    camera.userData.snap = false
-    const aboard = mode === 'aboard'
-    const off = Math.atan2(Math.sin(turn - heading), Math.cos(turn - heading))
-    heading += snap ? off : off * ease(aboard ? 30 : 7, dt)
-    nod += (nose - nod) * (snap ? 1 : ease(12, dt))
-    // The picture leans with the hand, so the horizon stays put while the phone tilts.
-    lean += ((calm.matches ? 0 : handRoll) - lean) * (snap ? 1 : ease(18, dt))
-
-    const sin = Math.sin(heading), cos = Math.cos(heading)
-    if (aboard) {
-      camera.position.copy(drone.position).add(step.set(-sin * 0.078, 0.034, -cos * 0.078))
-      camera.rotation.set(nod * 0.45 - 0.08, heading, -lean * RAD, 'YXZ')
-    } else {
-      goal.copy(drone.position).add(step.set(sin * 0.72, 0.24, cos * 0.72))
-      goal.y = Math.max(goal.y, place.floor(fromScene(goal)) + 0.2)
-      // A wall behind the drone pushes the camera closer.
-      goal.lerpVectors(drone.position, goal, Math.max(0.12, place.free(fromScene(drone.position), fromScene(goal)) - 0.05))
-      camera.position.lerp(goal, snap ? 1 : ease(9, dt))
-      camera.rotation.set(-0.17, heading, -lean * RAD, 'YXZ')
-    }
+    chase.snap = true
   }
 
   /** What a flight does to the place, told from one instant to the next. */
@@ -224,7 +194,8 @@ export function createFlightView(canvas, place) {
       toScene(s.pos.map((p, i) => p + s.vel[i] * lag), drone.position)
       const ground = place.floor(s.pos)
       drone.position.y = Math.max(ground, drone.position.y) + REST_HEIGHT
-      toSceneQuaternion(s.q, drone.quaternion)
+      // As with the place, the attitude of this very instant: the last one may be 10 ms old, or none.
+      drone.quaternion.multiplyQuaternions(toSceneQuaternion(s.q, drone.quaternion), toSceneQuaternion([1, ...s.rate.map(w => w * lag / 2)], drift)).normalize()
       s.motors.forEach((power, i) => {
         const { disc, wings, spin } = props[i].userData
         props[i].rotation.y += spin * Math.min(power * 90, 50) * dt
@@ -255,8 +226,8 @@ export function createFlightView(canvas, place) {
         orbit.target.add(step)
         camera.position.add(step)
         orbit.update()
-      } else if (mode === 'aboard' || !s.crashed || camera.userData.snap) { // from behind, a fall is watched from where it began
-        follow(dt, handRoll)
+      } else if (mode === 'aboard' || !s.crashed || chase.snap) { // from behind, a fall is watched from where it began
+        chase.update(dt, drone, { aboard: mode === 'aboard', lean: calm.matches ? 0 : handRoll, next: rings[next].position })
         still.copy(camera.quaternion)
       } else {
         camera.quaternion.copy(still)
@@ -285,7 +256,7 @@ export function createFlightView(canvas, place) {
     },
     /** The drone is somewhere else all of a sudden, and the camera with it. */
     jump() {
-      if (mode !== 'free') camera.userData.snap = true
+      if (mode !== 'free') chase.snap = true
     },
     /** A hoop was flown through. */
     bump(i) {

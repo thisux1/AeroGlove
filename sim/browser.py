@@ -75,6 +75,7 @@ def frame(ticks, roll, pitch, yaw, up, down, action):
         "pos": craft.pos,
         "vel": craft.vel,
         "q": craft.q,
+        "rate": craft.rate,
         "motors": craft.motors,
         "heading": w.heading,
         "tilt": w.tilt,

@@ -8,10 +8,11 @@ import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
 import { testAttic } from './attic.mjs'
 import { testBluetooth } from './bluetooth.mjs'
+import { testChase } from './chase.mjs'
 import { testCity, testCrash } from './city.mjs'
 import './course.mjs'
-import { testLink } from './link.mjs'
 import { testGovernor } from './governor.mjs'
+import { testLink } from './link.mjs'
 import { flyLap, flyWithPhone, leanIntoCurves } from './phone.mjs'
 import { flyFromAfar, testButtons } from './remote.mjs'
 import { testSensors } from './sensors.mjs'
@@ -152,6 +153,7 @@ const parts = {
   crash: () => testCrash(simulator),
   traffic: testTraffic,
   governor: testGovernor,
+  chase: testChase,
 }
 const wanted = process.argv.slice(2)
 const unknown = wanted.filter(name => !(name in parts))
