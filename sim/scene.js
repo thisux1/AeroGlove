@@ -154,6 +154,8 @@ export function createFlightView(canvas, place) {
   let clock = 0
   let velocity = [0, 0, 0]
   let was = { flying: false, crashed: false }
+  let hitAt = [0, 0, 0]
+  let rush = 0 // from 0 to 1, how fast it feels
 
   function setMode(next) {
     mode = next
@@ -199,9 +201,13 @@ export function createFlightView(canvas, place) {
     const flying = s.state !== 'idle'
     if (!calm.matches) {
       if (flying !== was.flying && !s.crashed) sparks.floor(drone.position, place.floor(s.pos))
-      if (s.crashed && !was.crashed) shake = 0.8
+      if (s.crashed && !was.crashed) {
+        shake = 0.8
+        sparks.burst(drone.position, toScene(hitAt, step))
+      }
     }
     was = { flying, crashed: s.crashed }
+    if (!s.crashed) hitAt = s.vel // a crash stops it
   }
 
   const governor = createGovernor()
@@ -247,7 +253,7 @@ export function createFlightView(canvas, place) {
         orbit.target.add(step)
         camera.position.add(step)
         orbit.update()
-      } else {
+      } else if (mode === 'aboard' || !s.crashed || camera.userData.snap) { // from behind, a fall is watched from where it began
         follow(dt, handRoll)
       }
       if (shake) {
@@ -257,10 +263,12 @@ export function createFlightView(canvas, place) {
         camera.rotateZ(push * Math.sin(clock * 47 + 1))
         shake = Math.max(0, shake - 1.8 * dt)
       }
+      const fast = calm.matches || mode === 'free' ? 0 : Math.min(1, Math.hypot(...s.vel) / 3)
+      rush += (fast - rush) * ease(3, dt)
       const landscape = canvas.clientWidth > canvas.clientHeight
       fit(renderer, camera, {
         ratio: governor(dt),
-        fov: mode === 'free' ? 46 : landscape ? 62 : 78,
+        fov: mode === 'free' ? 46 : (landscape ? 62 : 78) + 8 * rush,
         inset: mode === 'free' ? inset : 0,
       })
       beacon.userData.show(2 * Math.tan(camera.fov * RAD / 2) * camera.position.distanceTo(rings[next].position))
@@ -332,11 +340,15 @@ export function createHandView(canvas) {
 // `inset` shifts the picture up by that share of the height, clear of the controls.
 function fit(renderer, camera, { ratio, fov, inset = 0 }) {
   const { clientWidth: w, clientHeight: h } = renderer.domElement
-  const key = [w, h, ratio, fov, inset].join()
-  if (camera.userData.fit === key || !w || !h) return
-  camera.userData.fit = key
-  renderer.setPixelRatio(ratio)
-  renderer.setSize(w, h, false)
+  if (!w || !h) return
+  const size = [w, h, ratio].join(), lens = [w, h, fov, inset].join()
+  if (camera.userData.size !== size) { // this empties the canvas, the lens may change all the time
+    camera.userData.size = size
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(w, h, false)
+  }
+  if (camera.userData.lens === lens) return
+  camera.userData.lens = lens
   camera.aspect = w / h
   camera.fov = fov
   if (inset) camera.setViewOffset(w, h, 0, h * inset, w, h)

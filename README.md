@@ -50,6 +50,10 @@ There are two places to fly, each with its own hoops and best lap:
   with the same physics, crosses it in a minute.
 - **The attic.** A room in real size, to train for the real drone.
 
+Fly the hoops, see at each one how far ahead or behind your best lap you are, and go again.
+In the city a crash costs time, not the lap: the drone comes back at the last hoop while the
+clock runs on. In the attic it ends the flight, as it would with the real one.
+
 To try your own changes on the phone:
 
 ```bash
@@ -347,6 +351,7 @@ ESP-NOW adds the version and a checksum. Everything is in `shared/protocol.py`.
 ```bash
 python -m unittest discover -s tests   # drivers, filter, gestures, protocol, whole flights
 npm ci && npm test                     # the same firmware on real MicroPython
+node tests/smoke.mjs                   # the first minute of the simulator, in the Chrome you have
 ```
 
 The tests fake the hardware at the register level, so the real drivers run, and they use the
@@ -374,7 +379,8 @@ sim/            simulator
   phone.js · cockpit.js     phone as the glove, immersive mode
   glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
-  scene.js · model.js · sparks.js · course.js      cameras, drone and glove, hoops
+  scene.js · model.js · sparks.js · sound.js       cameras, drone and glove, what is heard
+  course.js · coach.js · save.js                   hoops and laps, hints, best lap
   attic.js · solids.js · interior.js · air.js      the attic and its light
   plan.js                   the city as data, for the picture and for the walls
   city.js · sky.js          puts the city together and lights it
@@ -382,7 +388,7 @@ sim/            simulator
   trees.js · props.js · dressing.js · traffic.js · traffic-view.js      what stands and moves in it
   fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
 pair/ · functions/     introduce the phone to the screen, on Cloudflare
-tests/          CPython and MicroPython tests
+tests/          CPython, MicroPython and browser tests
 docs/           first flight checklist, Portuguese README
 flash.py        copies the firmware to a board
 flight_report.py     explains recorded flights
@@ -404,12 +410,7 @@ for [Sculta](https://github.com/wrong-nebula/sculta); the vehicles are in
 
 - [pyDrone](https://github.com/01studio-lab/pyDrone), 01Studio: aircraft, flight controller
   and Bluetooth packet format
-- VL53L1X start-up sequence: ST's Ultra Lite Driver, through
-  [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
-- Wood ([Coated Pine](https://polyhaven.com/a/coated_pine)) and the view from the window
-  ([Belvedere](https://polyhaven.com/a/belvedere)): Poly Haven, CC0
-- Sky over the city ([Kloppenheim 06, Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky)),
-  Greg Zaal and Jarod Guest: Poly Haven, CC0
+- Pictures, libraries, typeface and code by others, with their licences: [CREDITS.md](CREDITS.md)
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
   inertial/magnetic sensor arrays*
 

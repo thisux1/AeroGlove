@@ -56,6 +56,15 @@ export class Sparks {
     }
   }
 
+  /** Off whatever was hit, every way, along with some of the speed. */
+  burst(at, velocity) {
+    const way = new THREE.Vector3(), color = new THREE.Color(0xffc98a)
+    for (let k = 0; k < 34; k++) {
+      way.randomDirection().multiplyScalar(0.5 + 1.1 * Math.random()).addScaledVector(velocity, 0.2)
+      this._throw(at, way, 0.3 + 0.45 * Math.random(), 0.012 + 0.018 * Math.random(), color)
+    }
+  }
+
   /** A low cloud that the propellers push away. */
   floor(under, ground) {
     const at = new THREE.Vector3(), way = new THREE.Vector3(), color = new THREE.Color(0x1b1916)

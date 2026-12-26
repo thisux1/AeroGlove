@@ -376,8 +376,10 @@ function advance(ticks, dt) {
     input.action || far.action || keys.has('Space'))
   if (state.crashed && !was?.crashed) {
     crashedAt = state.t
+    sound.thud(1)
     buzz(120)
   }
+  if (state.state === 'idle' && !state.crashed && was?.state === 'landing') sound.thud(0)
   if (state.crashed && place.rescue && state.t - crashedAt > place.rescue.after) rescue()
   // What a vibration motor on the glove's ALERT_PIN would do.
   if (state.alert && !was?.alert) buzz(state.drone?.braking ? 40 : 100)
@@ -387,7 +389,8 @@ function advance(ticks, dt) {
   const scored = course.update(state.pos, state.t)
   if (scored) {
     flight.bump(hoop)
-    sound.chime(scored === 'hoop' ? [7] : scored === 'lap' ? [7, 12] : [7, 12, 16, 19])
+    if (scored === 'hoop') sound.hoop(hoop)
+    else sound.chime(scored === 'lap' ? [7, 12] : [7, 12, 16, 19])
     if (scored !== 'hoop' && place.rescue) sim.recharge() // a slow lap takes half a battery
     buzz(scored === 'hoop' ? 15 : 40)
     scoredAt = performance.now()
@@ -541,7 +544,7 @@ async function main() {
       if (link) watchPhone(state)
       else relayedSince = null
       showStage(state)
-      sound.update(state.motors)
+      sound.update(state.motors, Math.hypot(...state.vel))
       if (!cockpit.on) {
         panel.show(state, $('unplug').checked)
         hand.update(state.hand, !state.ready ? '#dfb15b' : state.link === 'ok' ? '#a6c4a4' : '#e58a72')

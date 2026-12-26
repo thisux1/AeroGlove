@@ -50,6 +50,10 @@ São dois lugares para voar, cada um com os seus aros e o seu recorde:
   mesmo drone pequeno, com a mesma física, atravessa tudo em um minuto.
 - **O sótão.** Uma sala em tamanho real, para treinar para o drone de verdade.
 
+Passe pelos aros, veja em cada um quanto está à frente ou atrás da sua melhor volta e tente de
+novo. Na cidade, bater custa tempo, não a volta: o drone reaparece no último aro com o relógio
+correndo. No sótão a batida encerra o voo, como aconteceria com o drone de verdade.
+
 Para testar as suas mudanças no celular:
 
 ```bash
@@ -347,6 +351,7 @@ O ESP-NOW acrescenta a versão e um checksum. Está tudo em `shared/protocol.py`
 ```bash
 python -m unittest discover -s tests   # drivers, filtro, gestos, protocolo, voos inteiros
 npm ci && npm test                     # o mesmo firmware em MicroPython de verdade
+node tests/smoke.mjs                   # o primeiro minuto do simulador, no Chrome que você tem
 ```
 
 Os testes imitam o hardware no nível dos registradores, então os drivers reais rodam, e
@@ -374,7 +379,8 @@ sim/            simulador
   phone.js · cockpit.js     celular como luva, modo imersivo
   glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
-  scene.js · model.js · sparks.js · course.js      câmeras, drone e luva, aros
+  scene.js · model.js · sparks.js · sound.js       câmeras, drone e luva, o que se ouve
+  course.js · coach.js · save.js                   aros e voltas, dicas, recorde
   attic.js · solids.js · interior.js · air.js      o sótão e a luz dele
   plan.js                   a cidade como dados, para o desenho e para as paredes
   city.js · sky.js          monta e ilumina a cidade
@@ -382,7 +388,7 @@ sim/            simulador
   trees.js · props.js · dressing.js · traffic.js · traffic-view.js      o que fica e o que anda nela
   fakehw.py · quad.py · room.py · world.py      hardware falso, quadricóptero, paredes
 pair/ · functions/     apresentam o celular à tela, no Cloudflare
-tests/          testes em CPython e MicroPython
+tests/          testes em CPython, MicroPython e navegador
 docs/           roteiro do primeiro voo, este README
 flash.py        copia o firmware para a placa
 flight_report.py     explica os voos gravados
@@ -405,12 +411,7 @@ estão em `tools/props/vehicles.py`. Depois de mudar algum, rode
 
 - [pyDrone](https://github.com/01studio-lab/pyDrone), 01Studio: aeronave, controlador de voo
   e formato do pacote Bluetooth
-- Madeira ([Coated Pine](https://polyhaven.com/a/coated_pine)) e vista da janela
-  ([Belvedere](https://polyhaven.com/a/belvedere)): Poly Haven, CC0
-- Céu da cidade ([Kloppenheim 06, Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky)),
-  Greg Zaal e Jarod Guest: Poly Haven, CC0
-- Sequência de partida do VL53L1X: Ultra Lite Driver da ST, pelo
-  [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
+- Imagens, bibliotecas, fonte e código de outras pessoas, com as licenças: [CREDITS.md](../CREDITS.md)
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
   inertial/magnetic sensor arrays*
 
