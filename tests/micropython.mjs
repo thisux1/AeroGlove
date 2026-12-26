@@ -11,6 +11,7 @@ import { testBluetooth } from './bluetooth.mjs'
 import { testCity, testCrash } from './city.mjs'
 import './course.mjs'
 import { testLink } from './link.mjs'
+import { testGovernor } from './governor.mjs'
 import { flyLap, flyWithPhone, leanIntoCurves } from './phone.mjs'
 import { flyFromAfar, testButtons } from './remote.mjs'
 import { testSensors } from './sensors.mjs'
@@ -150,6 +151,7 @@ const parts = {
   city: () => testCity(simulator),
   crash: () => testCrash(simulator),
   traffic: testTraffic,
+  governor: testGovernor,
 }
 const wanted = process.argv.slice(2)
 const unknown = wanted.filter(name => !(name in parts))

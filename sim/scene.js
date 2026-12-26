@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { HOOP_RADIUS } from './course.js'
+import { createGovernor } from './governor.js'
 import { buildDrone, buildHand } from './model.js'
 import { Sparks } from './sparks.js'
 
@@ -54,7 +55,7 @@ const LINE = 0.0085 // of the height of the picture
 function buildHoops(scene, hoops) {
   const tube = new THREE.TorusGeometry(HOOP_RADIUS + 0.02, TUBE, 12, 72), map = windings()
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).scale((HOOP_RADIUS + 0.02) / 0.4, (HOOP_RADIUS + 0.02) / 0.4, 1), new THREE.MeshBasicMaterial({
-    map: halo(), color: 0x7fcf95, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
+    map: halo(), color: 0x7fcf95, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))
   const rings = hoops.map(({ at, heading }) => {
     const ring = new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color: BONE, map, emissiveMap: map, roughness: 0.55 }))
     toScene(at, ring.position)
@@ -211,14 +212,14 @@ export function createFlightView(canvas, place) {
     if (!s.crashed) hitAt = s.vel // a crash stops it
   }
 
-  const governor = createGovernor()
+  const govern = createGovernor(Math.min(devicePixelRatio, 2))
   setMode('free')
   return {
     /** Settled when there is something to see. */
     ready,
     setMode,
-    /** `lag` is how far the picture is ahead of the last simulated instant, in seconds. */
-    update(s, dt, { lag = 0, handRoll = 0, next = 0, inset = 0 } = {}) {
+    /** `lag` is how far the picture is ahead of the last simulated instant and `busy` what the last picture took the page, in seconds. */
+    update(s, dt, { lag = 0, handRoll = 0, next = 0, inset = 0, busy = 0 } = {}) {
       velocity = s.vel
       toScene(s.pos.map((p, i) => p + s.vel[i] * lag), drone.position)
       const ground = place.floor(s.pos)
@@ -271,7 +272,7 @@ export function createFlightView(canvas, place) {
       rush += (fast - rush) * ease(3, dt)
       const landscape = canvas.clientWidth > canvas.clientHeight
       fit(renderer, camera, {
-        ratio: governor(dt),
+        ratio: govern(dt, busy),
         fov: mode === 'free' ? 46 : (landscape ? 62 : 78) + 8 * rush,
         inset: mode === 'free' ? inset : 0,
       })
@@ -300,20 +301,6 @@ export function createFlightView(canvas, place) {
       p.applyMatrix4(camera.projectionMatrix)
       return { x: front ? p.x : -p.x, y: front ? p.y : -p.y, front, away }
     },
-  }
-}
-
-/** Lowers the resolution when the device cannot keep up. A soft picture beats a late one. */
-function createGovernor() {
-  let ratio = Math.min(devicePixelRatio, 2)
-  let slow = 0
-  return dt => {
-    slow = Math.max(0, slow + (dt > 0.021 ? 1 : -0.5))
-    if (slow > 45 && ratio > 1) {
-      ratio = Math.max(1, ratio - 0.25)
-      slow = 0
-    }
-    return ratio
   }
 }
 

@@ -170,7 +170,7 @@ export function buildDrone() {
     const wings = new THREE.Mesh(bladeShape[i % 2], plastic)
     wings.castShadow = true
     const disc = new THREE.Mesh(new THREE.CircleGeometry(BLADE, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-      color: 0x15140f, map: blurred, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }))
+      color: 0x15140f, map: blurred, transparent: true, opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }))
     disc.position.y = 0.0004
     prop.add(wings, disc)
     prop.userData = { disc, wings, spin }

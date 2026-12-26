@@ -529,8 +529,9 @@ async function main() {
   restart()
 
   let last = performance.now()
-  let owed = 0
+  let owed = 0, busy = 0
   const loop = now => {
+    const started = performance.now()
     const dt = Math.min(0.1, Math.max(0, now - last) / 1000) // a hidden tab pauses instead of catching up
     last = now
     if (!settling() || !state) {
@@ -557,9 +558,11 @@ async function main() {
         handRoll: sensing() ? state.estimate[0] : 0,
         next: course.next,
         inset: innerWidth > 900 ? 0.08 : 0,
+        busy,
       })
       showMarker(state)
     }
+    busy = (performance.now() - started) / 1000
     requestAnimationFrame(loop)
   }
   requestAnimationFrame(loop)

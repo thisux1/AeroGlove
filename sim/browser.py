@@ -65,7 +65,7 @@ def frame(ticks, roll, pitch, yaw, up, down, action):
         "gloveFlying": glove.logic.flying,
         "action": c.action,
         "sent": [c.rol, c.pit, c.yaw, c.thr],
-        "packet": "".join("%02x" % b for b in w.air.last_packet),
+        "packet": w.air.last_packet.hex(),
         "drone": describe(glove.drone),
         "alert": bool(w.hw.pins.levels.get(ALERT_PIN)),
         "link": w.receiver.link,

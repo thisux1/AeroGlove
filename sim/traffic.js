@@ -527,8 +527,8 @@ for (const sx of [-1, 1]) {
   }
 }
 
-/** How much of a loop runs into something. `avoid` are points [x, y], such as the trees. */
-function bumps(loop, avoid) {
+/** How much of a loop runs into something, or Infinity as soon as it is no better than `best`. */
+function bumps(loop, avoid, best) {
   const at = [0, 0], length = 2 * (loop[1] - loop[0] + loop[3] - loop[2])
   let count = 0
   for (let t = 0; t < length; t += 0.8) {
@@ -536,11 +536,14 @@ function bumps(loop, avoid) {
     const [x, y] = at
     if (IN_THE_WAY.some(([x0, x1, y0, y1]) => x > x0 && x < x1 && y > y0 && y < y1)) count += 100
     for (let i = 0; i < avoid.length; i++) if (Math.abs(avoid[i][0] - x) < 1 && Math.abs(avoid[i][1] - y) < 1) count++
+    if (count >= best * length) return Infinity
   }
   return count / length
 }
 
+/** `avoid` are points [x, y] to walk around, such as the trees. */
 export function createWalkers(seed = 2, avoid = []) {
+  avoid = avoid.filter(([x, y]) => Math.abs(x) < SQUARE.x[1] + 3 && Math.abs(y) < SQUARE.y[1] + 1)
   const rnd = randomFrom(seed), list = [], town = rounds()
   const here = [0, 0], before = [0, 0], after = [0, 0]
   for (let i = 0; i < 90; i++) {
@@ -551,7 +554,7 @@ export function createWalkers(seed = 2, avoid = []) {
       for (let n = 0; n < 200 && best > 0; n++) {
         const x = rnd(SQUARE.x[0] - 2, 12), y = rnd(SQUARE.y[0], 30)
         const tried = [x, Math.min(SQUARE.x[1] + 2, x + rnd(8, 44)), y, Math.min(SQUARE.y[1], y + rnd(8, 70))]
-        const bad = bumps(tried, avoid)
+        const bad = bumps(tried, avoid, best)
         if (bad < best) best = bad, loop = tried
       }
     } else {

@@ -51,7 +51,7 @@ export async function hangSky(small) {
       }`,
   })
   const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), material)
-  dome.renderOrder = -1
+  dome.renderOrder = 1 // last, for the little that the town leaves of it
   dome.frustumCulled = false
   return dome
 }
