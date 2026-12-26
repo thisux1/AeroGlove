@@ -1,5 +1,6 @@
 // The city: puts together what plan.js lays out, and lights it.
 import * as THREE from 'three'
+import { createPigeons } from './birds.js'
 import { landmark, layBuildings } from './buildings.js'
 import { CITY_HOOPS, CITY_TARGETS } from './course.js'
 import { BOATS, CRANES, dressGardens, dressRiverside, dressRoofs, dressStreets } from './dressing.js'
@@ -77,15 +78,17 @@ export const city = {
       return crowd
     })
     const life = createTrafficView(createTraffic(7), createWalkers(8, Object.values(PLACES).flat().map(({ at }) => at)), props, SUN.towards)
-    town.add(life.group)
+    const pigeons = createPigeons()
+    town.add(life.group, pigeons.mesh)
     return {
-      update(dt, { camera }) {
+      update(dt, { camera, drone, power }) {
         time.value += dt
         river.update(time.value)
         gardens.update(time.value)
         const { x, y, z } = camera.position
         for (const crowd of crowds) crowd.look(-z / SCALE, -x / SCALE, y / SCALE)
         life.update(dt, camera)
+        pigeons.update(dt, [-drone.z / SCALE, -drone.x / SCALE, drone.y / SCALE], power > 0)
       },
     }
   },
