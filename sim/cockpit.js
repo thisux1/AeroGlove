@@ -46,6 +46,12 @@ export class Cockpit {
       ready()
       this._fillScreen()
     }
+    this._nextTap = e => {
+      // The screen may turn with it, and the pilot's hand after it: not at takeoff, not in the air.
+      if (document.body.classList.contains('flying') || e.target.closest?.('#action')) return
+      removeEventListener('pointerup', this._nextTap)
+      this._fillScreen()
+    }
     this._orientation = e => {
       if (e.beta != null) this.report.tilts++
       imu.onOrientation(e)
@@ -99,6 +105,7 @@ export class Cockpit {
     this.sensor = null
     document.body.classList.remove('immersive')
     this._deafen()
+    removeEventListener('pointerup', this._nextTap)
     this._awake?.release()
     this._awake = null
     screen.orientation?.unlock?.()
@@ -114,8 +121,8 @@ export class Cockpit {
       await screen.orientation.lock('landscape')
     } catch {
       // iPhones have neither, desktops have no lock: the page still fills the window.
-      // After a long look at a question the tap no longer counts, but the next one does.
-      if (document.fullscreenEnabled && !document.fullscreenElement) addEventListener('pointerup', () => this._fillScreen(), { once: true })
+      // After a long look at a question the tap no longer counts, but a later one does.
+      if (document.fullscreenEnabled && !document.fullscreenElement) addEventListener('pointerup', this._nextTap)
     }
   }
 

@@ -11,13 +11,15 @@ const PROMPT = 400
 /**
  * `answer` is what requestPermission does; the sensor speaks from `from` milliseconds on. With
  * `shy`, the browser asks when the page starts to listen, and the full screen ends the question.
+ * With `taps`, the first tap is too old for the full screen; each later one lands `on` something.
  */
-async function enter({ answer, from = Infinity, setting, agent = 'Android', shy = false, again }) {
-  const page = new EventTarget(), log = []
+async function enter({ answer, from = Infinity, setting, agent = 'Android', shy = false, again, taps }) {
+  const page = new EventTarget(), log = [], classes = new Set()
+  let stale = Boolean(taps)
   const kind = answer ? { requestPermission: () => { log.push('asked'); return answer() } } : {}
   const document = Object.assign(new EventTarget(), {
-    body: { classList: { add() {}, remove() {} } }, fullscreenEnabled: true, fullscreenElement: null, exitFullscreen() {},
-    documentElement: { requestFullscreen: async () => { log.push('full screen'); document.fullscreenElement = {} } },
+    body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } }, fullscreenEnabled: true, fullscreenElement: null, exitFullscreen() {},
+    documentElement: { requestFullscreen: async () => { if (stale) throw new TypeError(); log.push('full screen'); document.fullscreenElement = {} } },
   })
   const globals = {
     window: { DeviceMotionEvent: kind, DeviceOrientationEvent: kind }, document, isSecureContext: true,
@@ -44,6 +46,14 @@ async function enter({ answer, from = Infinity, setting, agent = 'Android', shy 
     answer = again
     await cockpit.start()
   }
+  stale = false
+  for (const { on, flying } of taps ?? []) {
+    classes[flying ? 'add' : 'delete']('flying')
+    log.push(flying ? 'tap in the air' : `tap on ${on}`)
+    const tap = new Event('pointerup')
+    Object.defineProperty(tap, 'target', { value: { closest: selector => selector === on } })
+    page.dispatchEvent(tap)
+  }
   clearInterval(speaking)
   const { sensor } = cockpit
   if (cockpit.failed && /undefined|NaN/.test(sensorNote(cockpit, key => key))) throw new Error(sensorNote(cockpit, key => key))
@@ -65,6 +75,10 @@ const CASES = [
   ['a block in the settings of Chrome', { setting: 'denied' }, 'denied'],
   ['silence', { setting: 'granted' }, 'missing'],
   ['a question that the full screen would end', { from: 600, shy: true }, 'live'],
+  ['a full screen that waits for a tap away from the takeoff', {
+    from: 0, taps: [{ on: '#action' }, { flying: true }, { on: 'the scene' }, { on: 'the scene' }],
+    order: 'heard, tap on #action, tap in the air, tap on the scene, full screen, tap on the scene',
+  }, 'live'],
   ['a no, then a yes', { answer: says('denied'), again: says('granted') }, 'live', 'denied'],
 ]
 
@@ -72,7 +86,7 @@ export async function testSensors() {
   for (const [name, how, sensor, first = sensor] of CASES) {
     const got = await enter(how)
     const ask = how.answer ? ['asked', 'asked'] : []
-    const order = [...ask, ...how.again ? ask : [], ...sensor === 'live' ? ['heard', 'full screen'] : []].join(', ')
+    const order = how.order ?? [...ask, ...how.again ? ask : [], ...sensor === 'live' ? ['heard', 'full screen'] : []].join(', ')
     const ok = got.sensor === sensor && got.first === first && got.readied === (first === sensor ? 1 : 2) && got.log === order
     console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}: ${got.sensor}`)
     if (!ok) throw new Error(`sensors: ${name}: ${JSON.stringify(got)}`)
