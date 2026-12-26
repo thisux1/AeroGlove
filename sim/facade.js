@@ -1,6 +1,7 @@
 // The walls of the city. A wall is only four corners: windows, reveals, bricks and lit rooms are
 // worked out for each pixel, so they stay sharp up close and blend into their average far away.
 import * as THREE from 'three'
+import { GRAIN, GRAIN_GLSL } from './grain.js'
 import { FLOOR } from './plan.js'
 
 /** What a surface is made of, as the shader knows it. Up to `glass` it is a wall with windows. */
@@ -41,6 +42,7 @@ varying vec3 vSee;
 varying vec3 vSun;
 varying float vHigh;
 ${GLSL}
+${GRAIN_GLSL}
 /** What a window pane mirrors: the sky, and below it the roofs across the street. */
 vec3 mirrored(vec3 way, vec3 sun, float seed, float soft) {
   float up = way.y;
@@ -105,7 +107,8 @@ vec3 interior(vec2 p, vec3 see, vec2 size, float dice, float other, float soft, 
 `
 
 const WALL = `
-float glassy = 0.0;
+float glassy = 0.0, matte = roughness;
+vec2 lean = vec2(0.0);
 vec3 glow = vec3(0.0);
 {
   float kind = vLook.x, seed = vLook.y, bay = vLook.z;
@@ -113,10 +116,16 @@ vec3 glow = vec3(0.0);
   vec2 w = max(fwidth(at), vec2(1e-4));
   float far = max(w.x, w.y);
   vec3 wall = diffuseColor.rgb;
-  float stain = noise(at * 0.35 + seed) * 0.6 + noise(at * 1.7 + seed) * 0.4;
-  stain = mix(stain, 0.5, smoothstep(0.5, 2.0, far));
+  // Close by and, six times as large, in broad patches. No two buildings start at the same spot.
+  float coat = kind > 0.5 && kind < 2.5 ? ${GRAIN.stone}.0 : kind > 3.5 && kind < 4.5 ? ${GRAIN.screed}.0 : ${GRAIN.plaster}.0;
+  vec2 from = at + vec2(fract(seed * 0.377), fract(seed * 0.619)) * 24.0;
+  vec4 skin = grain(from, coat), broad = grain(from / 6.1, coat);
+  float stain = clamp(0.5 + 3.0 * (broad.z - 0.47), 0.0, 1.0);
+  // Glass, lamps, awnings and rails have none of it.
+  float worn = kind < 2.5 ? 1.0 : kind > 4.5 && kind < 5.5 ? 0.7 : 0.0;
   if (kind > 3.5) {
-    wall *= 0.88 + 0.22 * stain;
+    wall *= (0.88 + 0.22 * stain) * (1.0 + worn * 1.3 * (skin.z - 0.47));
+    lean = skin.xy * worn * 0.7;
     if (kind < 4.5) {
       wall *= 0.9 + 0.2 * mix(0.5, noise(at * 9.0), clamp(0.12 / far, 0.0, 1.0));
       // Bitumen in sheets, bare screed, a pale coat or the red one, by building.
@@ -181,18 +190,24 @@ vec3 glow = vec3(0.0);
       float seen = clamp(1.5 - far / 0.05, 0.0, 1.0);
       wall *= mix(1.0, 0.88 + 0.24 * hash(floor(brick) + seed), seen);
       wall = mix(wall, wall * 0.6 + 0.09, seen * (1.0 - smoothstep(0.006, 0.02, min(edge.x, edge.y))));
+      lean = skin.xy * 0.5 + 0.8 * seen * bevel(fract(brick) * vec2(0.46, 0.16), vec2(0.46, 0.16), 0.026);
     } else if (kind > 1.5 && kind < 2.5) {
       vec2 slab = vec2(at.x / bay, (at.y - rise) / storey);
       vec2 edge = min(fract(slab), 1.0 - fract(slab)) * cell;
-      wall *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.05 + far, min(edge.x, edge.y))) * clamp(1.4 - far / 0.3, 0.0, 1.0);
+      float seen = clamp(1.4 - far / 0.3, 0.0, 1.0);
+      wall *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.05 + far, min(edge.x, edge.y))) * seen;
+      lean = skin.xy * 0.5 + 0.7 * seen * bevel(fract(slab) * cell, cell, 0.09);
     } else if (kind > 2.5) {
       // Spandrels weather unevenly.
       float each = hash(vec2(id.x * 0.37, id.y) + seed);
       wall *= mix(1.0, 0.78 + 0.46 * each, clamp(2.0 - far / 0.9, 0.0, 1.0));
       wall *= 0.9 + 0.25 * noise(vec2(at.y * 0.09, seed));
       wall = mix(wall, wall * 1.9 + 0.02, cover(p.y, storey - 0.14, storey, w.y) * clamp(2.0 - far / 0.3, 0.0, 1.0));
+    } else {
+      lean = skin.xy;
     }
-    wall *= 0.9 + 0.18 * stain;
+    wall *= (0.9 + 0.18 * stain) * (1.0 + worn * (coat < 0.5 ? 1.5 : 1.0) * (skin.z - 0.47));
+    matte = mix(roughness, skin.w, worn);
     // Rain runs down from the sills and the roof.
     float run = noise(vec2(at.x * 2.3, at.y * 0.12) + seed);
     run = mix(run, 0.5, smoothstep(0.2, 0.8, far));
@@ -251,6 +266,7 @@ vec3 glow = vec3(0.0);
       vec3 deep = mix(room, frames, frame);
       wall = mix(wall, mix(reveal, deep, glass / max(open, 1e-3)) * mix(0.62, 1.0, sunny), open);
       glassy = glass * (1.0 - frame);
+      lean *= 1.0 - open;
       // A sill that catches the light, and the dirt that runs from it.
       if (!shop && kind < 2.5) {
         float under = cover(p.x, box.x - 0.1, box.z + 0.1, w.x) * cover(p.y, box.y - 0.9, box.y - 0.14, w.y);
@@ -264,12 +280,12 @@ vec3 glow = vec3(0.0);
 }
 `
 
-/** `sun` points at the sun, in the axes of the scene. */
-export function facadeMaterial(sun) {
+/** `sun` points at the sun, in the axes of the scene. `grain` is the picture of bakeGrain. */
+export function facadeMaterial(sun, grain) {
   // Back faces alone let the sun leak round thin fins and ledges, in stripes.
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, shadowSide: THREE.DoubleSide })
   material.onBeforeCompile = shader => {
-    shader.uniforms.towardsSun = { value: sun }
+    Object.assign(shader.uniforms, { towardsSun: { value: sun }, grainMap: { value: grain } })
     shader.vertexShader = `attribute vec4 wall;\nattribute vec4 look;\nuniform vec3 towardsSun;
       varying vec4 vWall;\nvarying vec4 vLook;\nvarying vec3 vSee;\nvarying vec3 vSun;\nvarying float vHigh;\n` + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
       vWall = wall;
@@ -282,7 +298,8 @@ export function facadeMaterial(sun) {
       vSun = vec3(dot(towardsSun, side), dot(towardsSun, up), dot(towardsSun, normal));`)
     shader.fragmentShader = PARS + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${WALL}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.25, glassy);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(matte, 0.25, glassy);')
+      .replace('#include <normal_fragment_maps>', 'normal = leaning(normal, -vViewPosition, vWall.xy, lean);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow;')
   }

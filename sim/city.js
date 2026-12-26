@@ -6,6 +6,7 @@ import { CITY_HOOPS, CITY_TARGETS } from './course.js'
 import { BOATS, CRANES, dressGardens, dressRiverside, dressRoofs, dressStreets } from './dressing.js'
 import { facadeMaterial } from './facade.js'
 import { buildGardens, PLACES } from './gardens.js'
+import { bakeGrain } from './grain.js'
 import { flightPlan, layCity, SCALE, Volumes } from './plan.js'
 import { Crowd, loadProps, propMaterial } from './props.js'
 import { layRiver } from './river.js'
@@ -31,10 +32,10 @@ export const city = {
   floor: at => volumes.floor(at),
   free: (a, b) => volumes.free(a, b),
 
-  async build(scene, { small }) {
+  async build(scene, { small, renderer }) {
     hazeInsteadOfFog()
     scene.fog = new THREE.FogExp2(0xffffff, 0.0125)
-    const dome = await hangSky(small)
+    const [dome, grain] = await Promise.all([hangSky(small), bakeGrain(renderer)])
     scene.add(dome)
     const sun = new THREE.DirectionalLight(SUN.color, SUN.intensity)
     sun.position.copy(SUN.towards).multiplyScalar(60).add(new THREE.Vector3(-5, 0, -4.5))
@@ -62,7 +63,7 @@ export const city = {
     }
     const walls = landmark(layBuildings(plan.buildings)), ground = layStreets(), light = skyMap(plan.solids, SCALE)
     const river = layRiver(ground, walls, SUN.towards, dome.material.uniforms.map.value), gardens = buildGardens({ sky: light })
-    add(walls.geometry(), facadeMaterial(SUN.towards))
+    add(walls.geometry(), facadeMaterial(SUN.towards, grain))
     add(ground.geometry(), groundMaterial(light), false)
     add(river.solid.geometry, river.solid.material)
     add(river.water.geometry, river.water.material, false)
