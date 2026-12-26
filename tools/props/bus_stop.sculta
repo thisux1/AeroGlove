@@ -1,0 +1,16 @@
+# bus shelter: 4 m long along y, 1.6 m deep along x (floor 1.6 x 4.0), open towards +x; bench inside against the back glass
+# separate boxes, not unions: a union splits faces and costs triangles
+_metal = (0.435, 0.443, 0.424)
+_glass = (0.43, 0.47, 0.44)
+_wood = (0.561, 0.447, 0.322)
+floor = box(1.6, 4.0, 0.12, at=(0, 0, 0.06)) | mat("stone", color=(0.690, 0.659, 0.600), roughness=0.85)
+glass_back = box(0.04, 3.9, 1.9, at=(-0.7, 0, 1.07)) | mat("glass", color=_glass, roughness=0.1)
+glass_side_a = box(1.6, 0.04, 1.9, at=(0, 1.98, 1.07)) | mat("glass", color=_glass, roughness=0.1)
+glass_side_b = box(1.6, 0.04, 1.9, at=(0, -1.98, 1.07)) | mat("glass", color=_glass, roughness=0.1)
+roof = box(1.8, 4.2, 0.08, at=(0, 0, 2.14)) | mat("metal", color=_metal, metallic=0.4, roughness=0.5)
+post_a = box(0.06, 0.06, 2.1, at=(0.72, 1.98, 1.05)) | mat("metal", color=_metal, metallic=0.4, roughness=0.5)
+post_b = box(0.06, 0.06, 2.1, at=(0.72, -1.98, 1.05)) | mat("metal", color=_metal, metallic=0.4, roughness=0.5)
+bench_seat = box(0.45, 3.0, 0.06, at=(-0.45, 0, 0.5)) | mat("wood", color=_wood, roughness=0.7)
+bench_back = box(0.06, 3.0, 0.45, at=(-0.63, 0, 0.92)) | mat("wood", color=_wood, roughness=0.7)
+bench_leg_a = box(0.45, 0.06, 0.5, at=(-0.45, 1.4, 0.25)) | mat("metal", color=_metal, metallic=0.4, roughness=0.5)
+bench_leg_b = box(0.45, 0.06, 0.5, at=(-0.45, -1.4, 0.25)) | mat("metal", color=_metal, metallic=0.4, roughness=0.5)

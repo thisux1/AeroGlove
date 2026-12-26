@@ -182,7 +182,7 @@ footer a { display: inline-block; padding: 10px 0; color: var(--sage); }
 .immersive .stage { height: 100%; overflow: hidden; --edge-x: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); --edge-y: max(14px, env(safe-area-inset-bottom)); }
 .immersive #flight { height: 100%; min-height: 0; }
 .immersive aside, .immersive h1, .immersive #pad, .immersive #left, .immersive #right, .immersive #flick,
-.immersive .ways, .immersive #language { display: none; }
+.immersive .ways, .immersive #language, .immersive #place { display: none; }
 .immersive .cockpit { display: flex; }
 
 .immersive nav { inset: max(12px, env(safe-area-inset-top)) var(--edge-x) auto; }

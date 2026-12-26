@@ -1,0 +1,5 @@
+# Caixa d'agua: tapered blue tank with lid on a low concrete base, 1.3 m tall, 1.6 m wide
+units("m")
+base = box(1.0, 1.0, 0.15, z0=0) | mat("stone", color=(0.690, 0.659, 0.600), roughness=0.9)
+tank = cone(0.52, 0.76, 1.05, segs=10, z0=0.15) | mat("tank", color=(0.298, 0.478, 0.580), roughness=0.5)
+lid = cyl(0.8, 0.1, segs=10, z0=1.2) | mat("tank_lid", color=(0.239, 0.400, 0.475), roughness=0.5)

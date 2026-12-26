@@ -27,7 +27,7 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
 ### ❯ simulator
 
 <div align="center">
-  <img src="./docs/simulator.webp?v=3" alt="Immersive mode: a small drone flies through hoops in an attic, steered by tilting a phone" width="100%"/>
+  <img src="./docs/simulator.webp?v=4" alt="Immersive mode: a small drone flies through hoops over a city, steered by tilting a phone" width="100%"/>
 </div>
 
 Fly without the hardware, on a phone or a computer: **<https://aeroglove.pages.dev>**. The page
@@ -40,8 +40,15 @@ they talk directly to each other.
 
 **Or the phone is everything**, in immersive mode. Either way its accelerometer and gyroscope
 are written into the registers of the simulated MPU-9250, and the firmware does the rest:
-calibration, Madgwick filter, gestures. Tilt to fly, jerk it upwards to take off, swipe to
-turn. Six hoops, one stopwatch.
+calibration, Madgwick filter, gestures. Tilt to fly, jerk it upwards to take off. Leaning
+forward and sideways makes a curve; swiping turns on the spot.
+
+There are two places to fly, each with its own hoops and best lap:
+
+- **The city.** Up the avenue, across town to the river, under the bridge and home over the
+  houses. Walls, roofs, water and bridges are solid. It is a 1:8 model, so the same small drone,
+  with the same physics, crosses it in a minute.
+- **The attic.** A room in real size, to train for the real drone.
 
 To try your own changes on the phone:
 
@@ -65,12 +72,12 @@ On the computer, `python -m http.server` is enough: open <http://localhost:8000/
 | `C` | Camera behind or on board, in immersive mode |
 
 <div align="center">
-  <img src="./docs/simulator-panel.webp?v=3" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
+  <img src="./docs/simulator-panel.webp?v=4" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
 </div>
 
 The side panel follows the signal from hand to radio to drone. Break it anywhere: unplug the
-sensor, lose packets, cut the link, and watch the failsafe. Drain the battery, or fly at the
-window with and without the obstacle brake.
+sensor, lose packets, cut the link, and watch the failsafe. Drain the battery, or fly at
+the window of the attic with and without the obstacle brake.
 
 For the terminal, with no browser and no dependencies: `python sim/fly.py`.
 
@@ -367,8 +374,12 @@ sim/            simulator
   phone.js · cockpit.js     phone as the glove, immersive mode
   glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
-  scene.js · model.js · air.js        cameras and light, drone and glove, dust
-  attic.js · solids.js · interior.js · course.js      room and hoops
+  scene.js · model.js · sparks.js · course.js      cameras, drone and glove, hoops
+  attic.js · solids.js · interior.js · air.js      the attic and its light
+  plan.js                   the city as data, for the picture and for the walls
+  city.js · sky.js          puts the city together and lights it
+  buildings.js · facade.js · streets.js · river.js · gardens.js      what it is built of
+  trees.js · props.js · dressing.js · traffic.js · traffic-view.js      what stands and moves in it
   fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
 pair/ · functions/     introduce the phone to the screen, on Cloudflare
 tests/          CPython and MicroPython tests
@@ -376,11 +387,16 @@ docs/           first flight checklist, Portuguese README
 flash.py        copies the firmware to a board
 flight_report.py     explains recorded flights
 publish.py      puts the simulator on Cloudflare
-tools/bake.mjs  works out the light of the room, saved as sim/light.webp</code></pre>
+tools/bake.mjs  works out the light of the attic, saved as sim/light.webp
+tools/props.mjs packs the models of tools/props into sim/props.glb</code></pre>
 
 The light of the attic is worked out ahead of time. After changing `sim/attic.js`,
 `sim/solids.js` or `sim/course.js`, run `npm ci` once and `node tools/bake.mjs`, which needs
 ImageMagick and takes a few minutes. `npm test` complains when the picture is of another room.
+
+The lamps, boats and things on roofs are written in code too, one script each in `tools/props`,
+for [Sculta](https://github.com/wrong-nebula/sculta); the vehicles are in
+`tools/props/vehicles.py`. After changing one, run `SCULTA=path/to/sculta node tools/props.mjs`.
 
 ---
 
@@ -392,6 +408,8 @@ ImageMagick and takes a few minutes. `npm test` complains when the picture is of
   [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
 - Wood ([Coated Pine](https://polyhaven.com/a/coated_pine)) and the view from the window
   ([Belvedere](https://polyhaven.com/a/belvedere)): Poly Haven, CC0
+- Sky over the city ([Kloppenheim 06, Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky)),
+  Greg Zaal and Jarod Guest: Poly Haven, CC0
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and
   inertial/magnetic sensor arrays*
 

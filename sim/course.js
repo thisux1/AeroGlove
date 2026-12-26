@@ -1,4 +1,4 @@
-// The hoop course. World axes, as in quad.py: x forward at take-off, y left, z up, metres.
+// The hoop courses, one per place. World axes, as in quad.py: x forward at take-off, y left, z up, metres.
 
 export const HOOP_RADIUS = 0.5
 
@@ -10,6 +10,20 @@ export const HOOPS = [
   { at: [-1.4, 2.7, 1.2], heading: 200 },
   { at: [-3.0, 0.4, 0.8], heading: 275 },
   { at: [-1.5, -1.9, 1.4], heading: 345 },
+]
+
+// Up the avenue, across town to the river, under the bridge and back by the houses.
+export const CITY_HOOPS = [
+  { at: [2.6, 0, 1.2], heading: 0 },
+  { at: [9, 0, 2], heading: 0 },
+  { at: [13.5, 4.6, 2.8], heading: 90 },
+  { at: [13.5, 14.2, 3.2], heading: 90 },
+  { at: [12.6, 22.8, 1.7], heading: 125 },
+  { at: [7.2, 26.9, 0.3], heading: 180 },
+  { at: [1.6, 26.9, 0.3], heading: 180 },
+  { at: [-3.2, 23.2, 1.5], heading: 235 },
+  { at: [-4.5, 14.2, 2.4], heading: 270 },
+  { at: [-4.5, 5.2, 1.6], heading: 270 },
 ]
 
 /** Point where the segment a-b goes through the hoop, or null. */
@@ -25,8 +39,9 @@ export function crossing({ at, heading }, a, b, radius = HOOP_RADIUS) {
 
 /** Hoops in order; the clock runs from the first hoop until the first hoop again. */
 export class Course {
-  constructor(best = null) {
+  constructor(best = null, hoops = HOOPS) {
     this.best = best
+    this.hoops = hoops
     this.reset()
   }
 
@@ -41,9 +56,9 @@ export class Course {
   update(position, t) {
     const from = this._was
     this._was = position
-    if (!from || !crossing(HOOPS[this.next], from, position)) return null
+    if (!from || !crossing(this.hoops[this.next], from, position)) return null
     const first = this.next === 0
-    this.next = (this.next + 1) % HOOPS.length
+    this.next = (this.next + 1) % this.hoops.length
     if (!first) return 'hoop'
     const lap = this.startedAt === null ? null : t - this.startedAt
     this.startedAt = t

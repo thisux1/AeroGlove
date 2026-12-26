@@ -1,0 +1,9 @@
+# Satellite dish 1.6 m on a stand, aimed up and towards +x at 35 degrees elevation
+units("m")
+_dz = 1.2
+_d = (0.819, 0, 0.574)
+post = cyl(0.05, 1.2, segs=6, z0=0) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+base = box(0.5, 0.5, 0.06, z0=0) | mat("stone", color=(0.690, 0.659, 0.600), roughness=0.9)
+dish = revolve([(0, -0.03), (0.8, 0.22), (0.8, 0.25), (0, 0)], segs=8) | rot(0, 55, 0) | move(0, 0, _dz) | mat("bone", color=(0.925, 0.902, 0.847), roughness=0.5)
+feed_arm = sweep(regpoly2d(3, 0.02), [(0, 0, _dz), (0.524, 0, _dz + 0.367)]) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+feed = box(0.08, 0.08, 0.08, at=(0.524, 0, _dz + 0.367)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)

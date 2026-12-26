@@ -8,11 +8,13 @@ import { fileURLToPath } from 'node:url'
 import { FILES } from '../sim/files.js'
 import { testAttic } from './attic.mjs'
 import { testBluetooth } from './bluetooth.mjs'
+import { testCity } from './city.mjs'
 import './course.mjs'
 import { testLink } from './link.mjs'
-import { flyLap, flyWithPhone } from './phone.mjs'
+import { flyLap, flyWithPhone, leanIntoCurves } from './phone.mjs'
 import { flyFromAfar, testButtons } from './remote.mjs'
 import { testSensors } from './sensors.mjs'
+import { testTraffic } from './traffic.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -135,6 +137,7 @@ const parts = {
   bridge: webBridge,
   phone: phoneAsGlove,
   lap,
+  lean: async () => console.log('  heading after a curve each way:', leanIntoCurves((await simulator()).pyimport('browser')).map(Math.round).join(' ')),
   pilot: pilotPage,
   bluetooth: testBluetooth,
   remote: async () => {
@@ -144,6 +147,8 @@ const parts = {
   link: testLink,
   sensors: testSensors,
   attic: async () => testAttic((await simulator()).pyimport('room')),
+  city: () => testCity(simulator),
+  traffic: testTraffic,
 }
 const wanted = process.argv.slice(2)
 const unknown = wanted.filter(name => !(name in parts))

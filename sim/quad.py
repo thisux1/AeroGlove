@@ -10,7 +10,7 @@ World axes: x forward at take-off, y left, z up. Motors: FL, FR, RR, RL.
 
 from math import atan2, asin, cos, sin, sqrt, pi
 
-from room import FRONT
+import room
 
 G = 9.81
 SUBSTEP_US = 2500
@@ -27,9 +27,6 @@ MOTOR_TAU = 0.035
 TILT_AUTHORITY = 700.0  # rad/s^2 per unit of mix
 YAW_AUTHORITY = 90.0
 DRAG = 1.8
-ROOM = 4.0  # taped on the floor: the drone does not cross it, except towards the window
-HARD_HIT = 0.8  # m/s into the wall that ends the flight
-CEILING = 3.0
 
 CAPACITY_AS = 0.4 * 3600  # the stock 400 mAh cell, in ampere-seconds
 FULL_THROTTLE_A = 13.0  # makes a charge last about six minutes
@@ -82,7 +79,7 @@ class DRONE:
         self.calls.append("take_off")
         if not self.crashed:
             self.state = FLYING
-            self._target_z = distance / 100
+            self._target_z = self.pos[2] + distance / 100
             self._home_yaw = self._target_yaw = self.attitude()[2]
 
     def landing(self):
@@ -155,12 +152,12 @@ class DRONE:
         z, vz = self.pos[2], self.vel[2]
         if self.state == LANDING:
             climb = -LANDING_RATE
-            if z < 0.01:
+            if z - room.here.ground(self.pos) < 0.01:
                 self.state = IDLE
                 return (0.0, 0.0, 0.0, 0.0)
         elif thr:
-            climb = thr / 100 * CLIMB_RATE
-            self._target_z = max(0.15, min(CEILING, z))
+            climb = room.here.climb(self.pos, thr / 100 * CLIMB_RATE)
+            self._target_z = max(room.here.ground(self.pos) + 0.15, min(room.here.ceiling, z))
         else:
             climb = _clamp(2.0 * (self._target_z - z), 0.6)
         lift = HOVER * (1 + 0.6 * (climb - vz)) / max(0.6, cos(roll) * cos(pitch))
@@ -189,23 +186,19 @@ class DRONE:
         for i in range(3):
             self.vel[i] += (acc[i] - DRAG * self.vel[i] * (1 if i < 2 else 0.2)) * dt
             self.pos[i] += self.vel[i] * dt
-        for i in range(2):
-            low, high = -ROOM, FRONT - 0.12 if i == 0 else ROOM
-            if not low <= self.pos[i] <= high:
-                if self.pos[i] > ROOM and self.vel[i] > HARD_HIT and i == 0:
-                    self.crashed = True
-                    self.state = IDLE
-                self.pos[i] = max(low, min(high, self.pos[i]))
-                self.vel[i] = 0.0
-        if self.pos[2] <= 0:
-            self._touch_ground()
-
-    def _touch_ground(self):
-        roll, pitch, yaw = self.attitude()
-        if self.vel[2] < -2.0 or abs(roll) > 0.9 or abs(pitch) > 0.9:
+        if room.here.hold(self.pos, self.vel):
             self.crashed = True
             self.state = IDLE
-        self.pos[2] = 0.0
+        ground = room.here.ground(self.pos)
+        if self.pos[2] <= ground:
+            self._touch(ground)
+
+    def _touch(self, ground):
+        roll, pitch, yaw = self.attitude()
+        if self.vel[2] < -2.0 or abs(roll) > 0.9 or abs(pitch) > 0.9 or room.here.wet(self.pos):
+            self.crashed = True
+            self.state = IDLE
+        self.pos[2] = ground
         self.vel = [0.0, 0.0, max(0.0, self.vel[2])]
         self.rate = [0.0, 0.0, 0.0]
         self.q = [cos(yaw / 2), 0.0, 0.0, sin(yaw / 2)]

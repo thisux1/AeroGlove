@@ -1,10 +1,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { buildAir, Sparks } from './air.js'
-import { LAMPS, SUN, WINDOW } from './attic.js'
-import { HOOPS, HOOP_RADIUS } from './course.js'
-import { buildInterior } from './interior.js'
+import { HOOP_RADIUS } from './course.js'
 import { buildDrone, buildHand } from './model.js'
+import { Sparks } from './sparks.js'
 
 const BONE = 0xe4dcc9
 const DRONE_SCALE = 1.5 // drawn a little larger than its 13 cm, or it gets lost on a phone
@@ -13,6 +11,7 @@ const RAD = Math.PI / 180
 
 // World axes (x forward, y left, z up) to three.js axes (x right, y up, z backward).
 const toScene = ([x, y, z], out) => out.set(-y, z, -x)
+const fromScene = ({ x, y, z }) => [-z, -x, y]
 const toSceneQuaternion = ([w, x, y, z], out) => out.set(-y, z, -x, w)
 // Same share of the way per second at any frame rate.
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt)
@@ -49,12 +48,11 @@ function halo() {
   return new THREE.CanvasTexture(canvas)
 }
 
-/** The rings. What holds them never moves, and is in attic.js. */
-function buildHoops(scene) {
+function buildHoops(scene, hoops) {
   const tube = new THREE.TorusGeometry(HOOP_RADIUS + 0.02, 0.018, 12, 72), map = windings()
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).scale((HOOP_RADIUS + 0.02) / 0.4, (HOOP_RADIUS + 0.02) / 0.4, 1), new THREE.MeshBasicMaterial({
     map: halo(), color: 0x7fcf95, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
-  const rings = HOOPS.map(({ at, heading }) => {
+  const rings = hoops.map(({ at, heading }) => {
     const ring = new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color: BONE, map, emissiveMap: map, roughness: 0.55 }))
     toScene(at, ring.position)
     ring.rotation.y = heading * RAD
@@ -82,69 +80,42 @@ function contactShadow() {
   return spot
 }
 
-/**
- * Low sun through the window: a spot so far away that its rays are parallel, with a cone just
- * wide enough for the opening. Nothing outside the cone needs a shadow to stay dark.
- */
-function sunbeam(resolution) {
-  const away = 80
-  const sun = new THREE.SpotLight(SUN.color, SUN.intensity, 0, 0, 0, 0)
-  sun.target.position.copy(WINDOW.center)
-  sun.position.copy(WINDOW.center).addScaledVector(SUN.towards, away)
-  sun.angle = Math.atan2(Math.hypot(WINDOW.width, WINDOW.height) / 2, away)
-  sun.castShadow = true
-  sun.shadow.mapSize.setScalar(resolution)
-  sun.shadow.focus = 1.04 // past the border of the map everything counts as lit
-  sun.shadow.bias = -0.0002
-  sun.shadow.normalBias = 0.01
-  sun.shadow.camera.near = away - 4
-  sun.shadow.camera.far = away + 16
-  return [sun, sun.target]
-}
-
 // ---------------------------------------------------------------- Flight view
 
-export function createFlightView(canvas) {
+/** `place` is the attic of interior.js or the city of city.js: what is around the drone. */
+export function createFlightView(canvas, place) {
   const small = Math.min(screen.width, screen.height) < 600
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.25
+  renderer.toneMappingExposure = place.exposure
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x14120f)
-  scene.add(...sunbeam(small ? 1024 : 2048))
-  // For what flies. The room has the light of the lamps in its map.
-  for (const [x, y, z] of LAMPS.at) {
-    const bulb = new THREE.PointLight(LAMPS.color, LAMPS.intensity)
-    bulb.position.set(x, y, z)
-    scene.add(bulb)
-  }
-
-  const { rings, glow } = buildHoops(scene)
-  const moveAir = buildAir(scene), sparks = new Sparks(scene)
+  const { rings, glow } = buildHoops(scene, place.hoops)
+  const sparks = new Sparks(scene)
   const { drone, props, lamps } = buildDrone()
   drone.scale.setScalar(DRONE_SCALE)
   const spot = contactShadow()
   scene.add(drone, spot)
   for (const thing of [drone, ...rings]) thing.visible = false
-  let shown = false
-  const ready = buildInterior(scene).then(async () => {
+  let around = null
+  const ready = place.build(scene, { small, renderer }).then(async built => {
     const reflections = new THREE.PMREMGenerator(renderer)
-    scene.environment = reflections.fromScene(scene, 0.03, 0.1, 100, { position: new THREE.Vector3(0, 1.4, 0) }).texture
+    scene.environment = reflections.fromScene(scene, 0.03, 0.1, place.far, { position: new THREE.Vector3(0, 1.4, 0) }).texture
     reflections.dispose()
     for (const thing of [drone, ...rings]) thing.visible = true
     if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera)
-    shown = true
+    around = built
   })
 
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.02, 100)
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.02, place.far)
   const orbit = new OrbitControls(camera, canvas)
   orbit.enablePan = false
   orbit.enableDamping = true
   orbit.minDistance = 0.5
-  orbit.maxDistance = 4.5
+  orbit.maxDistance = place.orbit.most
   orbit.maxPolarAngle = Math.PI / 2 - 0.04
 
   const goal = new THREE.Vector3()
@@ -165,7 +136,7 @@ export function createFlightView(canvas) {
     if (mode === 'free') {
       camera.up.set(0, 1, 0)
       orbit.target.copy(drone.position).setY(drone.position.y * 0.6 + 0.3)
-      camera.position.copy(orbit.target).add(step.set(0.5, 0.3, 1.9))
+      camera.position.copy(orbit.target).add(step.set(...place.orbit.from))
       orbit.update()
     }
     camera.userData.snap = true
@@ -190,7 +161,9 @@ export function createFlightView(canvas) {
       camera.rotation.set(nod * 0.45 - 0.08, heading, -lean * RAD, 'YXZ')
     } else {
       goal.copy(drone.position).add(step.set(sin * 0.72, 0.24, cos * 0.72))
-      goal.y = Math.max(goal.y, 0.2)
+      goal.y = Math.max(goal.y, place.floor(fromScene(goal)) + 0.2)
+      // A wall behind the drone pushes the camera closer.
+      goal.lerpVectors(drone.position, goal, Math.max(0.12, place.free(fromScene(drone.position), fromScene(goal)) - 0.05))
       camera.position.lerp(goal, snap ? 1 : ease(9, dt))
       camera.rotation.set(-0.17, heading, -lean * RAD, 'YXZ')
     }
@@ -200,7 +173,7 @@ export function createFlightView(canvas) {
   function react(s) {
     const flying = s.state !== 'idle'
     if (!calm.matches) {
-      if (flying !== was.flying && !s.crashed) sparks.floor(drone.position)
+      if (flying !== was.flying && !s.crashed) sparks.floor(drone.position, place.floor(s.pos))
       if (s.crashed && !was.crashed) shake = 0.8
     }
     was = { flying, crashed: s.crashed }
@@ -216,7 +189,8 @@ export function createFlightView(canvas) {
     update(s, dt, { lag = 0, handRoll = 0, next = 0, inset = 0 } = {}) {
       velocity = s.vel
       toScene(s.pos.map((p, i) => p + s.vel[i] * lag), drone.position)
-      drone.position.y = Math.max(0, drone.position.y) + REST_HEIGHT
+      const ground = place.floor(s.pos)
+      drone.position.y = Math.max(ground, drone.position.y) + REST_HEIGHT
       toSceneQuaternion(s.q, drone.quaternion)
       s.motors.forEach((power, i) => {
         const { disc, wings, spin } = props[i].userData
@@ -228,9 +202,10 @@ export function createFlightView(canvas) {
       lamps.link(s.link === 'ok')
       lamps.ready(Boolean(s.ready))
       const height = drone.position.y
-      spot.position.set(drone.position.x, spot.position.y, drone.position.z)
-      spot.scale.setScalar(0.2 + height * 0.16)
-      spot.material.opacity = 0.75 / (1 + height * 1.4)
+      const above = height - ground
+      spot.position.set(drone.position.x, ground + 0.012, drone.position.z)
+      spot.scale.setScalar(0.2 + Math.min(above, 5) * 0.16)
+      spot.material.opacity = 0.75 / (1 + above * 1.4)
 
       rings.forEach((ring, i) => {
         const active = i === next
@@ -263,9 +238,9 @@ export function createFlightView(canvas) {
         fov: mode === 'free' ? 46 : landscape ? 62 : 78,
         inset: mode === 'free' ? inset : 0,
       })
-      if (!shown) return
+      if (!around) return
       const { height: pixels } = renderer.domElement
-      moveAir(dt, drone.position, Math.max(...s.motors), pixels)
+      around.update(dt, { drone: drone.position, power: Math.max(...s.motors), pixels, camera })
       sparks.update(dt, pixels)
       renderer.render(scene, camera)
     },

@@ -27,7 +27,7 @@ lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroP
 ### ❯ simulador
 
 <div align="center">
-  <img src="./simulator.webp?v=3" alt="Modo imersivo: um drone pequeno passa por aros num sótão, pilotado pela inclinação de um celular" width="100%"/>
+  <img src="./simulator.webp?v=4" alt="Modo imersivo: um drone pequeno passa por aros sobre uma cidade, pilotado pela inclinação de um celular" width="100%"/>
 </div>
 
 Voe sem o hardware, no celular ou no computador: **<https://aeroglove.pages.dev>**. A página
@@ -40,8 +40,15 @@ Wi-Fi, onde eles se falam direto.
 
 **Ou o celular é tudo**, no modo imersivo. Dos dois jeitos, o acelerômetro e o giroscópio dele são
 escritos nos registradores do MPU-9250 simulado, e o firmware faz o resto: calibração, filtro
-Madgwick, gestos. Incline para voar, dê um tranco para cima para decolar, deslize para virar.
-Seis aros, um cronômetro.
+Madgwick, gestos. Incline para voar, dê um tranco para cima para decolar. Inclinar para a frente
+e para o lado faz a curva; deslizar o dedo vira no lugar.
+
+São dois lugares para voar, cada um com os seus aros e o seu recorde:
+
+- **A cidade.** Subir a avenida, cruzar o centro até o rio, passar por baixo da ponte e voltar
+  por cima das casas. Paredes, telhados, água e pontes são sólidos. É uma maquete 1:8, então o
+  mesmo drone pequeno, com a mesma física, atravessa tudo em um minuto.
+- **O sótão.** Uma sala em tamanho real, para treinar para o drone de verdade.
 
 Para testar as suas mudanças no celular:
 
@@ -65,12 +72,12 @@ No computador, `python -m http.server` basta: abra <http://localhost:8000/sim/>.
 | `C` | Câmera atrás ou a bordo, no modo imersivo |
 
 <div align="center">
-  <img src="./simulator-panel.webp?v=3" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
+  <img src="./simulator-panel.webp?v=4" alt="A página no computador: visão do voo, controles da mão e um painel que segue o sinal da mão ao rádio e ao drone" width="100%"/>
 </div>
 
 O painel lateral segue o sinal: mão, rádio, drone. Quebre onde quiser: desconecte o sensor,
 perca pacotes, corte o link, e veja o failsafe agir. Gaste a bateria, ou voe contra a janela
-com e sem o freio de obstáculo.
+do sótão com e sem o freio de obstáculo.
 
 No terminal, sem navegador e sem dependências: `python sim/fly.py`.
 
@@ -367,8 +374,12 @@ sim/            simulador
   phone.js · cockpit.js     celular como luva, modo imersivo
   glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
-  scene.js · model.js · air.js        câmeras e luz, drone e luva, poeira
-  attic.js · solids.js · interior.js · course.js      sala e aros
+  scene.js · model.js · sparks.js · course.js      câmeras, drone e luva, aros
+  attic.js · solids.js · interior.js · air.js      o sótão e a luz dele
+  plan.js                   a cidade como dados, para o desenho e para as paredes
+  city.js · sky.js          monta e ilumina a cidade
+  buildings.js · facade.js · streets.js · river.js · gardens.js      do que ela é feita
+  trees.js · props.js · dressing.js · traffic.js · traffic-view.js      o que fica e o que anda nela
   fakehw.py · quad.py · room.py · world.py      hardware falso, quadricóptero, paredes
 pair/ · functions/     apresentam o celular à tela, no Cloudflare
 tests/          testes em CPython e MicroPython
@@ -376,11 +387,17 @@ docs/           roteiro do primeiro voo, este README
 flash.py        copia o firmware para a placa
 flight_report.py     explica os voos gravados
 publish.py      publica o simulador no Cloudflare
-tools/bake.mjs  calcula a luz da sala, salva em sim/light.webp</code></pre>
+tools/bake.mjs  calcula a luz do sótão, salva em sim/light.webp
+tools/props.mjs junta os modelos de tools/props em sim/props.glb</code></pre>
 
 A luz do sótão é calculada antes. Depois de mudar `sim/attic.js`, `sim/solids.js` ou
 `sim/course.js`, rode `npm ci` uma vez e `node tools/bake.mjs`, que precisa do ImageMagick e
 leva alguns minutos. O `npm test` avisa quando a imagem é de outra sala.
+
+Os postes, os barcos e o que fica nos telhados também são escritos em código, um script para
+cada em `tools/props`, para o [Sculta](https://github.com/wrong-nebula/sculta); os veículos
+estão em `tools/props/vehicles.py`. Depois de mudar algum, rode
+`SCULTA=caminho/do/sculta node tools/props.mjs`.
 
 ---
 
@@ -390,6 +407,8 @@ leva alguns minutos. O `npm test` avisa quando a imagem é de outra sala.
   e formato do pacote Bluetooth
 - Madeira ([Coated Pine](https://polyhaven.com/a/coated_pine)) e vista da janela
   ([Belvedere](https://polyhaven.com/a/belvedere)): Poly Haven, CC0
+- Céu da cidade ([Kloppenheim 06, Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky)),
+  Greg Zaal e Jarod Guest: Poly Haven, CC0
 - Sequência de partida do VL53L1X: Ultra Lite Driver da ST, pelo
   [Adafruit_CircuitPython_VL53L1X](https://github.com/adafruit/Adafruit_CircuitPython_VL53L1X) (MIT)
 - S. O. H. Madgwick (2010), *An efficient orientation filter for inertial and

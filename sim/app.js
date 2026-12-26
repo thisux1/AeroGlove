@@ -1,6 +1,6 @@
 import { Cockpit, screenAngle, sensorNote } from './cockpit.js'
-import { clamp, holdButton, Swipe, WRIST_SPEED } from './controls.js'
-import { Course, HOOPS } from './course.js'
+import { clamp, holdButton, leanTurn, Swipe, WRIST_SPEED } from './controls.js'
+import { Course } from './course.js'
 import { loadFirmware } from './firmware.js'
 import { isCode, Link, newCode, phoneAddress } from './link.js'
 import { createPanel, setText, showBattery } from './panel.js'
@@ -29,6 +29,11 @@ const store = {
   set: (key, value) => { try { localStorage.setItem(`aeroglove.${key}`, JSON.stringify(value)) } catch { /* private window */ } },
 }
 
+const PLACES = { city: async () => (await import('./city.js')).city, attic: async () => (await import('./interior.js')).attic }
+const placeName = [new URLSearchParams(location.search).get('place'), store.get('place')].find(name => name in PLACES) ?? 'city'
+const place = await PLACES[placeName]()
+const bestKey = placeName === 'attic' ? 'best' : `best.${placeName}`
+
 let language = browserLanguage()
 let camera = 'chase'
 let soundOn = store.get('sound') ?? false
@@ -45,7 +50,7 @@ let lastNews = { at: 0 }
 
 const t = key => TEXT[language][key]
 const imu = new PhoneImu()
-const course = new Course(store.get('best'))
+const course = new Course(store.get(bestKey), place.hoops)
 const sound = createSound()
 const panel = createPanel(t)
 const cockpit = new Cockpit({
@@ -86,6 +91,7 @@ function level() {
 function translate() {
   translatePage(language, 'title')
   $('immerseHint').textContent = t(touch ? 'immerseTouch' : 'immerseKeys')
+  $('place').textContent = t(`place_${placeName}`)
   showCamera()
   showSound()
   showBest()
@@ -118,6 +124,7 @@ async function boot() {
   const { python } = await loadFirmware('browser', print)
   return {
     start: (...args) => python.start(...args),
+    place: plan => python.place(JSON.stringify(plan)),
     drain: () => python.drain(),
     frame: (...args) => JSON.parse(python.frame(...args)),
     motion: (...reading) => python.motion(...reading),
@@ -177,6 +184,12 @@ function setupButtons() {
     showSound()
   })
   $('camera').addEventListener('click', switchCamera)
+  $('place').addEventListener('click', () => {
+    const elsewhere = placeName === 'city' ? 'attic' : 'city', url = new URL(location)
+    store.set('place', elsewhere)
+    url.searchParams.set('place', elsewhere)
+    location.replace(url)
+  })
   $('relevel').addEventListener('click', () => cockpit.failed ? cockpit.start() : level())
   $('leave').addEventListener('click', () => cockpit.leave())
   $('immerse').addEventListener('click', immerse)
@@ -326,9 +339,10 @@ function readHand(dt) {
   const on = (...codes) => codes.some(c => keys.has(c)) ? 1 : 0
   const right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')
   const forward = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
-  const turn = swipe.turn(dt) + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
+  let turn = swipe.turn(dt) + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
 
   if (sensing()) {
+    if (state?.state === 'flying') turn += leanTurn(...state.estimate)
     const hand = imu.read(dt, turn)
     if (imu.hasGyro) sim.motion(...hand.imu)
     return [hand.roll, hand.pitch, hand.yaw]
@@ -363,7 +377,7 @@ function advance(ticks, dt) {
     buzz(scored === 'hoop' ? 15 : 40)
   }
   if (scored === 'best') {
-    store.set('best', course.best)
+    store.set(bestKey, course.best)
     showBest()
   }
 }
@@ -392,7 +406,7 @@ function message(s) {
   if (s.drone?.braking) return 'braking'
   if (s.drone?.blind) return 'blind'
   if (s.state === 'flying' && s.drone?.low) return 'batteryLow'
-  if (s.state === 'flying') return sensing() ? 'flyingPhone' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
+  if (s.state === 'flying') return sensing() ? 'flyingLean' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
   if (s.gloveFlying) return 'outOfSync'
   if (sensing()) return 'takeOffPhone'
   if (cockpit.on) return touch ? 'takeOffTap' : 'takeOffKeys'
@@ -424,7 +438,7 @@ function showStage(s) {
   $('camera').hidden = cockpit.failed && s.state === 'idle' // a narrow phone has no room for both
 
   $('race').hidden = !flying
-  setText('hoop', `${t('hoop')} ${course.next + 1}/${HOOPS.length}`)
+  setText('hoop', `${t('hoop')} ${course.next + 1}/${place.hoops.length}`)
   const elapsed = course.elapsed(s.t)
   showBattery('charge', s.drone)
   setText('clock', elapsed === null ? '0.0 s' : `${elapsed.toFixed(1)} s`)
@@ -435,7 +449,7 @@ function showStage(s) {
 
 function showMarker(s) {
   const marker = $('marker')
-  const { x, y, front } = flight.locate(HOOPS[course.next].at)
+  const { x, y, front } = flight.locate(place.hoops[course.next].at)
   const visible = front && Math.abs(x) < 0.92 && Math.abs(y) < 0.92
   marker.toggleAttribute('hidden', s.state !== 'flying' || visible)
   if (visible) return
@@ -453,10 +467,11 @@ async function main() {
   setupPad()
   setupSwipe()
   setupKeys()
-  flight = createFlightView($('flight'))
+  flight = createFlightView($('flight'), place)
   if (cockpit.on) flight.setMode(camera)
   const hand = createHandView($('hand'))
   ;[sim] = await Promise.all([boot(), flight.ready])
+  if (place.plan) sim.place(place.plan)
   restart()
 
   let last = performance.now()

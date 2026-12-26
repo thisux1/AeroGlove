@@ -1,4 +1,5 @@
 // A physical phone, held in the usual ways, flying the real firmware through sim/phone.js.
+import { leanTurn } from '../sim/controls.js'
 import { Course } from '../sim/course.js'
 import { PhoneImu } from '../sim/phone.js'
 import { Pilot } from './pilot.mjs'
@@ -124,12 +125,46 @@ export function flyWithPhone(page, options) {
   expect('swipe to the right', 0.4, [0, 0, 1], -80)
 }
 
+/** In the simulator, forward and sideways together is a curve; sideways alone still is not. */
+export function leanIntoCurves(page) {
+  const phone = new Phone({ screenAngle: 90, elevation: 50 }), imu = new PhoneImu()
+  imu.settle(90)
+  let state = null
+  const run = seconds => {
+    for (let i = 0; i < seconds * 50; i++) {
+      const { orientation, motion } = phone.step(1 / 50)
+      imu.onOrientation(orientation)
+      imu.onMotion(motion, phone.t * 1000)
+      if (!imu.ready) continue
+      if (!state) page.start('espnow', 1)
+      const hand = imu.read(1 / 50, state?.state === 'flying' ? leanTurn(...state.estimate) : 0)
+      page.motion(...hand.imu)
+      state = JSON.parse(page.frame(2, hand.roll, hand.pitch, hand.yaw, false, false, false))
+    }
+    return state
+  }
+  run(4)
+  phone.flickAt = phone.t
+  run(3)
+  const turned = (target, seconds) => {
+    phone.target = target
+    const before = state.heading
+    return (run(seconds).heading - before + 540) % 360 - 180
+  }
+  check(state.state === 'flying' && Math.abs(turned([0, 0, 0], 2)) < 2, 'turns with a level hand')
+  check(Math.abs(turned([18, 0, 0], 1.5)) < 6, 'turns when it should slide sideways')
+  turned([0, 0, 0], 1)
+  const right = turned([18, 15, 0], 1.5), left = turned([-18, 15, 0], 3)
+  check(Math.abs(right) > 35 && Math.sign(left) === -Math.sign(right), `a curve to the right turned ${right}, to the left ${left}`)
+  return [right, left]
+}
+
 /** A whole lap through the hoops, steered only by moving the phone and by two buttons. */
-export function flyLap(page) {
+export function flyLap(page, { hoops, limit = 90, ...style } = {}) {
   const phone = new Phone({ screenAngle: 90, elevation: 50 })
   const imu = new PhoneImu()
-  const pilot = new Pilot(phone)
-  const course = new Course()
+  const pilot = new Pilot(phone, { hoops, ...style })
+  const course = new Course(null, hoops)
   imu.settle(90)
   while (!imu.ready) {
     const { orientation, motion } = phone.step()
@@ -137,8 +172,8 @@ export function flyLap(page) {
     imu.onMotion(motion, phone.t * 1000)
   }
   page.start('espnow', 1)
-  let state = null, press = {}
-  for (let i = 0; i < 90 * 50; i++) {
+  let state = null, press = {}, aloft = false
+  for (let i = 0; i < limit * 50; i++) {
     const { orientation, motion } = phone.step(1 / 50)
     imu.onOrientation(orientation)
     imu.onMotion(motion, phone.t * 1000)
@@ -146,10 +181,11 @@ export function flyLap(page) {
     page.motion(...hand.imu)
     state = JSON.parse(page.frame(2, hand.roll, hand.pitch, hand.yaw, Boolean(press.up), Boolean(press.down), false))
     if (i === 100) phone.flickAt = phone.t
-    check(!state.crashed, 'crashed on the course')
-    if (state.state !== 'flying' || state.pos[2] < 0.6) continue
+    check(!state.crashed, `crashed on the way to hoop ${course.next + 1}, at ${state.pos.map(v => v.toFixed(2))}`)
+    aloft ||= state.pos[2] >= 0.6
+    if (state.state !== 'flying' || !aloft) continue
     press = pilot.steer(state, 1 / 50)
     if (course.update(state.pos, state.t) === 'best') return course.best
   }
-  throw new Error(`phone: no lap in 90 s, stuck at hoop ${course.next + 1}, drone at ${state.pos.map(v => v.toFixed(2))}`)
+  throw new Error(`phone: no lap in ${limit} s, stuck at hoop ${course.next + 1}, drone at ${state.pos.map(v => v.toFixed(2))}`)
 }

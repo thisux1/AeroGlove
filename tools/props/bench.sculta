@@ -1,0 +1,10 @@
+# street bench, 1.8 m long along y, seat facing +x: wood slats on two metal end frames with a back slat
+_metal = (0.435, 0.443, 0.424)
+_wood = (0.561, 0.447, 0.322)
+_end = [(0.2, 0), (0.2, 0.44), (-0.22, 0.44), (-0.22, 0.8), (-0.28, 0.8), (-0.28, 0)]
+end_a = extrude2d(_end, -0.825, -0.775, plane="xz") | mat("metal", color=_metal, metallic=0.4, roughness=0.5)
+end_b = extrude2d(_end, 0.775, 0.825, plane="xz") | mat("metal", color=_metal, metallic=0.4, roughness=0.5)
+seat_a = box(0.12, 1.8, 0.04, at=(-0.15, 0, 0.46)) | mat("wood", color=_wood, roughness=0.7)
+seat_b = box(0.12, 1.8, 0.04, at=(0.0, 0, 0.46)) | mat("wood", color=_wood, roughness=0.7)
+seat_c = box(0.12, 1.8, 0.04, at=(0.15, 0, 0.46)) | mat("wood", color=_wood, roughness=0.7)
+back = box(0.05, 1.8, 0.12, at=(-0.25, 0, 0.62)) | mat("wood", color=_wood, roughness=0.7)

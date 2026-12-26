@@ -1,0 +1,6 @@
+# Roof access: 3.4 x 2.6 x 2.7 m plaster box, door towards +x, flat lid overhanging 0.15 m all round
+units("m")
+walls = box(3.4, 2.6, 2.7, z0=0) | mat("paint", color=(0.851, 0.804, 0.714), roughness=0.85)
+lid = box(3.7, 2.9, 0.15, z0=2.7) | mat("stone", color=(0.690, 0.659, 0.600), roughness=0.9)
+door = box(0.04, 0.95, 2.1, at=(1.72, 0, 1.05)) | mat("wood", color=(0.561, 0.447, 0.322), roughness=0.7)
+step = box(0.6, 1.0, 0.15, at=(2.0, 0, 0.075)) | mat("stone", color=(0.690, 0.659, 0.600), roughness=0.9)

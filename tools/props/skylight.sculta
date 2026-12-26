@@ -1,0 +1,9 @@
+# Ridge skylight 5 x 1.6 m: dark glass gable on a low curb, metal ribs across it
+units("m")
+curb = box(5.2, 1.8, 0.12, z0=0) | mat("stone", color=(0.690, 0.659, 0.600), roughness=0.9)
+glass = extrude2d([(-0.8, 0.12), (0.8, 0.12), (0, 0.6)], -2.5, 2.5, plane="yz") | mat("glass", color=(0.141, 0.204, 0.235), metallic=0.1, roughness=0.15)
+rib_1 = extrude2d([(-0.84, 0.10), (0.84, 0.10), (0, 0.64)], -1.9, -1.84, plane="yz") | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+rib_2 = extrude2d([(-0.84, 0.10), (0.84, 0.10), (0, 0.64)], -0.7, -0.64, plane="yz") | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+rib_3 = extrude2d([(-0.84, 0.10), (0.84, 0.10), (0, 0.64)], 0.64, 0.7, plane="yz") | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+rib_4 = extrude2d([(-0.84, 0.10), (0.84, 0.10), (0, 0.64)], 1.84, 1.9, plane="yz") | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+ridge = box(5.0, 0.1, 0.05, at=(0, 0, 0.615)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)

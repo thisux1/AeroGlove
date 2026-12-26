@@ -1,0 +1,13 @@
+# Three rooftop AC units on a steel frame, 4.2 m long along y, fronts towards +x
+units("m")
+frame_plate = box(1.0, 4.2, 0.12, at=(0, 0, 0.16)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+leg_a = box(0.1, 0.1, 0.14, at=(0.42, 1.95, 0.07)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+leg_b = box(0.1, 0.1, 0.14, at=(-0.42, 1.95, 0.07)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+leg_c = box(0.1, 0.1, 0.14, at=(0.42, -1.95, 0.07)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+leg_d = box(0.1, 0.1, 0.14, at=(-0.42, -1.95, 0.07)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+unit_1 = box(0.7, 1.2, 0.75, z0=0.22) | mat("bone", color=(0.925, 0.902, 0.847), roughness=0.8)
+unit_2 = box(0.7, 1.2, 0.75, at=(0, 0, 0.595)) | move(0, 1.5, 0) | mat("bone", color=(0.925, 0.902, 0.847), roughness=0.8)
+unit_3 = box(0.7, 1.2, 0.75, at=(0, 0, 0.595)) | move(0, -1.5, 0) | mat("bone", color=(0.925, 0.902, 0.847), roughness=0.8)
+fan_1 = cyl(0.3, 0.04, segs=6, z0=0.97) | mat("asphalt", color=(0.294, 0.282, 0.267), roughness=0.9)
+fan_2 = cyl(0.3, 0.04, segs=6, z0=0.97) | move(0, 1.5, 0) | mat("asphalt", color=(0.294, 0.282, 0.267), roughness=0.9)
+fan_3 = cyl(0.3, 0.04, segs=6, z0=0.97) | move(0, -1.5, 0) | mat("asphalt", color=(0.294, 0.282, 0.267), roughness=0.9)

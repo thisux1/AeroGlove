@@ -2,17 +2,29 @@
 
 import json
 
+import room
+
 from protocol import FLAG_BATTERY_EMPTY, FLAG_BATTERY_LOW, FLAG_BRAKING, FLAG_BRAKE_BLIND
 from world import World
 
 ALERT_PIN = 4
 
 _world = None
+_climb = None
+
+
+def place(plan):
+    """Fly over the boxes of this plan, JSON from plan.js, from the next start() on."""
+    global _climb
+    p = json.loads(plan)
+    room.go(room.City(p["solids"], p["bounds"], p["ceiling"], p["river"], p["water"]))
+    _climb = p["climb"]
 
 
 def start(link, flight_mode=0, brake=False):
     global _world
-    _world = World(link, flight_mode=flight_mode, brake=brake, ALERT_PIN=ALERT_PIN)
+    settings = {"CLIMB_PERCENT": _climb} if _climb else {}
+    _world = World(link, flight_mode=flight_mode, brake=brake, ALERT_PIN=ALERT_PIN, **settings)
 
 
 def describe(drone):

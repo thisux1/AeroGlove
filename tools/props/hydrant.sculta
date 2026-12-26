@@ -1,0 +1,6 @@
+# street hydrant in brick red, 0.72 m: square foot, barrel, side nozzle on +x, flat cap
+_brick = (0.549, 0.353, 0.275)
+foot = box(0.24, 0.24, 0.06, at=(0, 0, 0.03)) | mat("brick", color=_brick, roughness=0.7)
+barrel = cyl(0.1, 0.6, segs=6, z0=0.06) | mat("brick", color=_brick, roughness=0.7)
+nozzle = box(0.12, 0.1, 0.1, at=(0.13, 0, 0.36)) | mat("brick", color=_brick, roughness=0.7)
+cap = box(0.12, 0.12, 0.06, at=(0, 0, 0.69)) | mat("brick", color=_brick, roughness=0.7)

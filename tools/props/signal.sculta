@@ -1,0 +1,13 @@
+# traffic light: 5.5 m pole, 4 m arm towards +x with a hanging three-light head, one head on the pole; lenses face -y
+_metal = (0.435, 0.443, 0.424)
+_hood = (0.173, 0.161, 0.145)
+pole = cone(0.11, 0.07, 5.5, segs=6, z0=0) | mat("metal", color=_metal, metallic=0.5, roughness=0.5)
+arm = box(4.0, 0.1, 0.1, at=(2.0, 0, 5.4)) | mat("metal", color=_metal, metallic=0.5, roughness=0.5)
+head = box(0.3, 0.25, 0.95, at=(3.6, 0, 4.875)) | mat("hood", color=_hood, roughness=0.5)
+pole_head = box(0.26, 0.2, 0.8, at=(0, -0.14, 3.4)) | mat("hood", color=_hood, roughness=0.5)
+red = cyl(0.1, 0.03, segs=6, axis=y, at=(3.6, -0.14, 5.1)) | mat("red", color=(0.62, 0.22, 0.18), roughness=0.3)
+amber = cyl(0.1, 0.03, segs=6, axis=y, at=(3.6, -0.14, 4.875)) | mat("amber", color=(0.70, 0.50, 0.16), roughness=0.3)
+green = cyl(0.1, 0.03, segs=6, axis=y, at=(3.6, -0.14, 4.65)) | mat("green", color=(0.24, 0.48, 0.30), roughness=0.3)
+pole_red = box(0.14, 0.03, 0.14, at=(0, -0.255, 3.6)) | mat("red", color=(0.62, 0.22, 0.18), roughness=0.3)
+pole_amber = box(0.14, 0.03, 0.14, at=(0, -0.255, 3.4)) | mat("amber", color=(0.70, 0.50, 0.16), roughness=0.3)
+pole_green = box(0.14, 0.03, 0.14, at=(0, -0.255, 3.2)) | mat("green", color=(0.24, 0.48, 0.30), roughness=0.3)

@@ -1,0 +1,6 @@
+# old-style lantern post for the square: plinth, tapered shaft, globe under a crown
+_pine = (0.255, 0.376, 0.290)
+plinth = box(0.44, 0.44, 0.6, z0=0) | mat("plaster", color=(0.788, 0.710, 0.588), roughness=0.8)
+shaft = cone(0.12, 0.075, 2.5, segs=6, z0=0.6) | mat("pine", color=_pine, metallic=0.3, roughness=0.5)
+globe = sphere(0.24, segs=8, rings=4, at=(0, 0, 3.25)) | mat("lamp", color=(1.0, 0.816, 0.604), roughness=0.3, emissive=(1.0, 0.7, 0.35))
+crown = cone(0.3, 0.03, 0.14, segs=6, z0=3.46) | mat("pine", color=_pine, metallic=0.3, roughness=0.5)

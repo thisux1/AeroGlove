@@ -1,7 +1,9 @@
 // Draws the attic of attic.js: one mesh for the wood, one for the painted things, and the light
 // that tools/bake.mjs worked out. Only the sun is live, for the shadows of what flies.
 import * as THREE from 'three'
-import { DRAWINGS, LAMPS, layAttic, LIGHT_RANGE, SHADE_GLOW, WINDOW } from './attic.js'
+import { buildAir } from './air.js'
+import { DRAWINGS, LAMPS, layAttic, LIGHT_RANGE, SHADE_GLOW, SUN, WINDOW } from './attic.js'
+import { HOOPS } from './course.js'
 
 const VIEW = { azimuth: 137, bottom: -9.6, top: 43.2 } // degrees that view.webp covers
 const FLIGHT_AREA = 4
@@ -159,7 +161,7 @@ const sketches = [
   },
 ]
 
-export async function buildInterior(scene) {
+async function buildInterior(scene) {
   const [light, wood, relief, view] = await Promise.all([
     picture('./light.webp', { flipY: false, mipmaps: false, fallback: [72, 70, 66, 255] }),
     picture('./wood.webp', { repeat: true, fallback: [188, 188, 188, 255] }),
@@ -241,4 +243,46 @@ function tape() {
   // Open towards the window: there the wall is the limit.
   const e = FLIGHT_AREA + 0.12, i = e - 0.035
   return new THREE.ShapeGeometry(new THREE.Shape().moveTo(-e, -e).lineTo(e, -e).lineTo(e, -FAR).lineTo(i, -FAR).lineTo(i, -i).lineTo(-i, -i).lineTo(-i, -FAR).lineTo(-e, -FAR))
+}
+
+/**
+ * Low sun through the window: a spot so far away that its rays are parallel, with a cone just
+ * wide enough for the opening. Nothing outside the cone needs a shadow to stay dark.
+ */
+function sunbeam(resolution) {
+  const away = 80
+  const sun = new THREE.SpotLight(SUN.color, SUN.intensity, 0, 0, 0, 0)
+  sun.target.position.copy(WINDOW.center)
+  sun.position.copy(WINDOW.center).addScaledVector(SUN.towards, away)
+  sun.angle = Math.atan2(Math.hypot(WINDOW.width, WINDOW.height) / 2, away)
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(resolution)
+  sun.shadow.focus = 1.04 // past the border of the map everything counts as lit
+  sun.shadow.bias = -0.0002
+  sun.shadow.normalBias = 0.01
+  sun.shadow.camera.near = away - 4
+  sun.shadow.camera.far = away + 16
+  return [sun, sun.target]
+}
+
+export const attic = {
+  hoops: HOOPS,
+  far: 100,
+  exposure: 1.25,
+  orbit: { from: [0.5, 0.3, 1.9], most: 4.5 },
+  floor: () => 0,
+  free: () => 1,
+
+  async build(scene, { small }) {
+    scene.add(...sunbeam(small ? 1024 : 2048))
+    // For what flies. The room has the light of the lamps in its map.
+    for (const [x, y, z] of LAMPS.at) {
+      const bulb = new THREE.PointLight(LAMPS.color, LAMPS.intensity)
+      bulb.position.set(x, y, z)
+      scene.add(bulb)
+    }
+    const moveAir = buildAir(scene)
+    await buildInterior(scene)
+    return { update: (dt, { drone, power, pixels }) => moveAir(dt, drone, power, pixels) }
+  },
 }

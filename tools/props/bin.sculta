@@ -1,0 +1,6 @@
+# litter bin on a post: square foot, post, body in a paint colour, flat lid
+_metal = (0.435, 0.443, 0.424)
+foot = box(0.3, 0.3, 0.05, at=(0, 0, 0.025)) | mat("metal", color=_metal, metallic=0.5, roughness=0.5)
+post = box(0.06, 0.06, 0.5, at=(0, 0, 0.3)) | mat("metal", color=_metal, metallic=0.5, roughness=0.5)
+body = box(0.38, 0.38, 0.7, at=(0, 0, 0.9)) | mat("paint", color=(0.255, 0.376, 0.290), roughness=0.6)
+lid = box(0.44, 0.44, 0.05, at=(0, 0, 1.275)) | mat("metal", color=_metal, metallic=0.5, roughness=0.5)

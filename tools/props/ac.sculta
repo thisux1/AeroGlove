@@ -1,0 +1,7 @@
+# Rooftop AC unit 1.8 x 1.0 x 1.1 m, round fan grille on top, louvred panel on the +x front
+units("m")
+body = box(1.8, 1.0, 1.1, z0=0) | mat("bone", color=(0.925, 0.902, 0.847), roughness=0.8)
+fan = cyl(0.42, 0.05, segs=10, z0=1.1) | mat("asphalt", color=(0.294, 0.282, 0.267), roughness=0.9)
+grille_x = box(0.84, 0.05, 0.04, at=(0, 0, 1.17)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+grille_y = box(0.05, 0.84, 0.04, at=(0, 0, 1.17)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)
+louvre = box(0.03, 0.8, 0.5, at=(0.91, 0, 0.55)) | mat("metal", color=(0.435, 0.443, 0.424), roughness=0.6)

@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "build" / "site"
 FOLDERS = ("sim", "shared", "controller", "drone")
-SERVED = {".html", ".css", ".js", ".py", ".webp"}
+SERVED = {".html", ".css", ".js", ".py", ".webp", ".glb"}
 NOT_SERVED = {"main.py", "serve.py", "imu_monitor.py", "accel_calibrate.py", "drone_monitor.py"}
 
 REDIRECTS = "/ /sim/ 302\n"
