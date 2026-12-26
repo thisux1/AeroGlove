@@ -1,4 +1,4 @@
-import { Cockpit, screenAngle } from './cockpit.js'
+import { Cockpit, screenAngle, sensorNote } from './cockpit.js'
 import { clamp, holdButton, Swipe, WRIST_SPEED } from './controls.js'
 import { Course, HOOPS } from './course.js'
 import { loadFirmware } from './firmware.js'
@@ -177,7 +177,7 @@ function setupButtons() {
     showSound()
   })
   $('camera').addEventListener('click', switchCamera)
-  $('relevel').addEventListener('click', level)
+  $('relevel').addEventListener('click', () => cockpit.failed ? cockpit.start() : level())
   $('leave').addEventListener('click', () => cockpit.leave())
   $('immerse').addEventListener('click', immerse)
   $('pair').addEventListener('click', pair)
@@ -401,8 +401,7 @@ function message(s) {
 
 function note() {
   if (relayedSince !== null && performance.now() - relayedSince > RELAY_MS) return t('relayed')
-  if (!cockpit.on || !touch || !cockpit.sensor || cockpit.sensor === 'live') return ''
-  return `${t(`sensor_${cockpit.sensor}`)} ${t('dragInstead')}`
+  return cockpit.failed ? `${t('dragInstead')} ${sensorNote(cockpit, t)}` : ''
 }
 
 function showStage(s) {
@@ -421,6 +420,7 @@ function showStage(s) {
   $('pairing').hidden = what !== 'scan'
   if (link) tellPhone(what, action, s.state === 'idle')
   $('relevel').hidden = s.state !== 'idle'
+  setText('relevel', t(cockpit.failed ? 'retry' : 'relevel'))
 
   $('race').hidden = !flying
   setText('hoop', `${t('hoop')} ${course.next + 1}/${HOOPS.length}`)

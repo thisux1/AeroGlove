@@ -1,6 +1,6 @@
 // The phone as the glove of the simulator on another screen: it only sends what its sensors
 // and buttons say, and shows what the other side answers.
-import { Cockpit, screenAngle } from './cockpit.js'
+import { Cockpit, screenAngle, sensorNote } from './cockpit.js'
 import { dragSideways, holdButton } from './controls.js'
 import { isCode, Link } from './link.js'
 import { setText } from './panel.js'
@@ -48,12 +48,13 @@ function what() {
 function show() {
   const message = what()
   setText('message', t(message))
-  const why = cockpit.on && cockpit.sensor && cockpit.sensor !== 'live' ? `sensor_${cockpit.sensor}` : `note_${message}`
-  setText('note', t(why) ?? '')
-  $('note').hidden = !t(why)
+  const note = cockpit.failed ? sensorNote(cockpit, t) : t(`note_${message}`)
+  setText('note', note ?? '')
+  $('note').hidden = !note
   $('start').hidden = !link || link.replaced
   $('start').disabled = message !== 'paired'
-  $('relevel').hidden = !news?.idle
+  $('relevel').hidden = !news?.idle && !cockpit.failed
+  setText('relevel', t(cockpit.failed ? 'retry' : 'relevel'))
   setText('actionLabel', t(news?.action ?? 'takeOffButton'))
   document.body.classList.toggle('flying', news?.idle === false)
 }
@@ -67,7 +68,7 @@ for (const name of BUTTONS) holdButton($(name), on => sensor.press(name, on))
 dragSideways($('swipe'), pixels => sensor.swipe(pixels))
 $('start').addEventListener('click', () => cockpit.enter())
 $('leave').addEventListener('click', () => cockpit.leave())
-$('relevel').addEventListener('click', level)
+$('relevel').addEventListener('click', () => cockpit.failed ? cockpit.start() : level())
 $('language').addEventListener('click', () => {
   language = language === 'pt' ? 'en' : 'pt'
   translate()

@@ -1,5 +1,5 @@
 // What the cockpit makes of the ways browsers hand over the motion sensor, or do not.
-import { Cockpit } from '../sim/cockpit.js'
+import { Cockpit, sensorNote } from '../sim/cockpit.js'
 import { PhoneImu } from '../sim/phone.js'
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -8,8 +8,11 @@ const reading = Object.assign(new Event('devicemotion'), {
 })
 const PROMPT = 400
 
-/** `answer` is what requestPermission does; the sensor speaks from `from` milliseconds on. */
-async function enter({ answer, from = Infinity, setting, agent = 'Android' }) {
+/**
+ * `answer` is what requestPermission does; the sensor speaks from `from` milliseconds on. With
+ * `shy`, the browser asks when the page starts to listen, and the full screen ends the question.
+ */
+async function enter({ answer, from = Infinity, setting, agent = 'Android', shy = false, again }) {
   const page = new EventTarget(), log = []
   const kind = answer ? { requestPermission: () => { log.push('asked'); return answer() } } : {}
   const document = Object.assign(new EventTarget(), {
@@ -28,12 +31,22 @@ async function enter({ answer, from = Infinity, setting, agent = 'Android' }) {
   let readied = 0
   const imu = new PhoneImu(), started = performance.now()
   const cockpit = new Cockpit({ imu, ready: () => { readied++; imu.settle(90) }, turned() {}, left() {} })
-  const speaking = setInterval(() => { if (performance.now() - started >= from) page.dispatchEvent(reading) }, 16)
+  const speaking = setInterval(() => {
+    if (performance.now() - started < from || (shy && !log.includes('heard') && document.fullscreenElement)) return
+    if (cockpit.report.heard === 0) log.push('heard')
+    page.dispatchEvent(reading)
+  }, 16)
   await cockpit.enter()
   const first = cockpit.sensor
   if (from > 1500 && from < Infinity) await pause(from - 1500 + 200)
+  if (again) {
+    from = 0
+    answer = again
+    await cockpit.start()
+  }
   clearInterval(speaking)
-  const sensor = cockpit.sensor
+  const { sensor } = cockpit
+  if (cockpit.failed && /undefined|NaN/.test(sensorNote(cockpit, key => key))) throw new Error(sensorNote(cockpit, key => key))
   cockpit.leave()
   return { first, sensor, readied, log: log.join(', ') }
 }
@@ -51,12 +64,15 @@ const CASES = [
   ['a no on an iPhone', { answer: says('denied'), agent: 'iPhone' }, 'deniedIos'],
   ['a block in the settings of Chrome', { setting: 'denied' }, 'denied'],
   ['silence', { setting: 'granted' }, 'missing'],
+  ['a question that the full screen would end', { from: 600, shy: true }, 'live'],
+  ['a no, then a yes', { answer: says('denied'), again: says('granted') }, 'live', 'denied'],
 ]
 
 export async function testSensors() {
   for (const [name, how, sensor, first = sensor] of CASES) {
     const got = await enter(how)
-    const order = how.answer ? 'asked, asked, full screen' : 'full screen'
+    const ask = how.answer ? ['asked', 'asked'] : []
+    const order = [...ask, ...how.again ? ask : [], ...sensor === 'live' ? ['heard', 'full screen'] : []].join(', ')
     const ok = got.sensor === sensor && got.first === first && got.readied === (first === sensor ? 1 : 2) && got.log === order
     console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}: ${got.sensor}`)
     if (!ok) throw new Error(`sensors: ${name}: ${JSON.stringify(got)}`)

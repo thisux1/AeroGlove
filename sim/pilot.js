@@ -1,7 +1,7 @@
 // Flies a real drone: the phone's sensors, through the glove firmware, over Bluetooth.
 // Whatever goes wrong here ends in silence, and the drone lands when it hears nothing.
 import { DroneRadio } from './bluetooth.js'
-import { Cockpit, screenAngle } from './cockpit.js'
+import { Cockpit, screenAngle, sensorNote } from './cockpit.js'
 import { dragSideways, holdButton, Swipe } from './controls.js'
 import { loadFirmware } from './firmware.js'
 import { setText, showBattery } from './panel.js'
@@ -123,9 +123,9 @@ function flightMessage() {
 function show() {
   const what = cockpit.on ? flightMessage() : groundMessage()
   setText('message', t(what))
-  const why = cockpit.on && cockpit.sensor && cockpit.sensor !== 'live' ? `sensor_${cockpit.sensor}` : `note_${what}`
-  setText('note', t(why) ?? '')
-  $('note').hidden = !t(why)
+  const note = cockpit.failed ? sensorNote(cockpit, t) : t(`note_${what}`)
+  setText('note', note ?? '')
+  $('note').hidden = !note
 
   const drone = radio.state === 'on' ? state.drone : null
   $('gauges').hidden = !drone
@@ -138,6 +138,7 @@ function show() {
   document.body.classList.toggle('flying', airborne || state.gloveFlying)
   setText('actionLabel', t(airborne || state.gloveFlying ? 'land' : 'takeOffButton'))
   $('relevel').hidden = inAir()
+  setText('relevel', t(cockpit.failed ? 'retry' : 'relevel'))
   $('start').disabled = radio.state === 'off'
     ? !navigator.bluetooth
     : !canFly() || (Boolean(drone?.empty) && !inAir())
@@ -173,7 +174,7 @@ function setup() {
   for (const name of ['up', 'down', 'action']) holdButton($(name), on => { input[name] = on })
   $('start').addEventListener('click', start)
   $('leave').addEventListener('click', () => cockpit.leave())
-  $('relevel').addEventListener('click', level)
+  $('relevel').addEventListener('click', () => cockpit.failed ? cockpit.start() : level())
   $('response').addEventListener('click', () => {
     gentle = !gentle
     firmware.python.gentle(gentle)

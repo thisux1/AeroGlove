@@ -6,7 +6,22 @@ const SCREEN_WAIT_MS = 1200
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+const onPhone = () => matchMedia('(pointer: coarse)').matches
+
 export const screenAngle = () => screen.orientation?.angle ?? (window.orientation + 360) % 360
+
+function browserName() {
+  const { userAgent } = navigator
+  const names = ['MiuiBrowser', 'SamsungBrowser', 'DuckDuckGo', 'Firefox', 'OPR', 'EdgA', 'CriOS', 'FxiOS', 'Chrome', 'Version']
+  const name = names.map(name => userAgent.match(new RegExp(`${name}/\\d+`))?.[0]).find(Boolean) ?? '?'
+  return (navigator.brave ? 'Brave, ' : '') + name + (/; wv\)/.test(userAgent) ? ', WebView' : '')
+}
+
+/** Why the sensor says nothing, with what somebody far from the phone needs to find out more. */
+export function sensorNote({ sensor, report }, t) {
+  const { browser, answer, setting, heard, empty, tilts } = report
+  return `${t(`sensor_${sensor}`)} (${browser}, ${t('sensorAsked')} ${answer}, ${t('sensorSetting')} ${setting}, ${t('sensorHeard')} ${heard}/${empty}/${tilts})`
+}
 
 export class Cockpit {
   /**
@@ -22,13 +37,19 @@ export class Cockpit {
     this._left = left
     this._awake = null
     this._motion = e => {
+      this.report.heard++
+      if (e.accelerationIncludingGravity?.x == null) this.report.empty++
       imu.onMotion(e, performance.now())
       // Better late than never: the pilot may have allowed the sensor in the meantime.
-      if (!this.sensor || this.sensor === 'live' || imu.silent(performance.now())) return
+      if (!this.failed || imu.silent(performance.now())) return
       this.sensor = 'live'
       ready()
+      this._fillScreen()
     }
-    this._orientation = e => imu.onOrientation(e)
+    this._orientation = e => {
+      if (e.beta != null) this.report.tilts++
+      imu.onOrientation(e)
+    }
 
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement) this.leave()
@@ -42,19 +63,30 @@ export class Cockpit {
     else addEventListener('orientationchange', rotated)
   }
 
+  /** Is this a phone whose sensor says nothing? */
+  get failed() {
+    return this.on && onPhone() && Boolean(this.sensor) && this.sensor !== 'live'
+  }
+
   /** Call from a tap: permission, full screen and sound all depend on one. */
-  async enter() {
+  enter() {
     if (this.on) return
-    this.on = this.starting = true
-    this.sensor = null
+    this.on = true
     document.body.classList.add('immersive')
     history.pushState({ immersive: true }, '') // so that the back gesture only leaves the mode
-    const refused = this._ask()
-    const sensors = this._listen(refused)
-    // A question on the screen can end the full screen, and with it the mode: one at a time.
-    const wide = refused.then(() => Promise.race([this._fillScreen(), pause(SCREEN_WAIT_MS)]))
     this._keepAwake()
-    const [sensor] = await Promise.all([sensors, wide])
+    return this.start()
+  }
+
+  /** Looks for the sensor, for the first time or again. Call from a tap. */
+  async start() {
+    if (this.starting) return
+    this.starting = true
+    this.sensor = null
+    const sensor = await this._listen()
+    // Some browsers only ask when a page starts to listen, and the full screen would hide or
+    // end the question. It would also hide the address bar, where a blocked sensor is allowed.
+    if (sensor === 'live' || !onPhone()) await Promise.race([this._fillScreen(), pause(SCREEN_WAIT_MS)])
     if (!this.on) return
     this.sensor = sensor
     this.starting = false
@@ -66,8 +98,7 @@ export class Cockpit {
     this.on = this.starting = false
     this.sensor = null
     document.body.classList.remove('immersive')
-    removeEventListener('devicemotion', this._motion)
-    removeEventListener('deviceorientation', this._orientation)
+    this._deafen()
     this._awake?.release()
     this._awake = null
     screen.orientation?.unlock?.()
@@ -83,7 +114,7 @@ export class Cockpit {
       await screen.orientation.lock('landscape')
     } catch {
       // iPhones have neither, desktops have no lock: the page still fills the window.
-      // After a long look at the question the tap no longer counts, but the next one does.
+      // After a long look at a question the tap no longer counts, but the next one does.
       if (document.fullscreenEnabled && !document.fullscreenElement) addEventListener('pointerup', () => this._fillScreen(), { once: true })
     }
   }
@@ -92,15 +123,23 @@ export class Cockpit {
   async _ask() {
     const answers = await Promise.allSettled([window.DeviceMotionEvent, window.DeviceOrientationEvent]
       .map(async kind => kind?.requestPermission?.()))
+    this.report.answer = answers.map(({ value, reason }) => value ?? reason?.name ?? '–').join('/')
     return answers.some(({ value }) => value === 'denied')
   }
 
-  async _listen(refused) {
-    if (!matchMedia('(pointer: coarse)').matches) return 'missing'
+  _deafen() {
+    removeEventListener('devicemotion', this._motion)
+    removeEventListener('deviceorientation', this._orientation)
+  }
+
+  async _listen() {
+    this._deafen()
+    this.report = { browser: browserName(), answer: '–', setting: '–', heard: 0, empty: 0, tilts: 0 }
+    if (!onPhone()) return 'missing'
     if (!isSecureContext) return 'insecure'
     if (!('DeviceMotionEvent' in window)) return 'missing'
     // Whatever the answer, only the readings tell: browsers disagree on what they reply.
-    const no = await refused
+    const refused = await this._ask()
     if (!this.on) return null
     this._imu.settle(screenAngle())
     addEventListener('devicemotion', this._motion)
@@ -108,7 +147,7 @@ export class Cockpit {
     const deadline = performance.now() + SENSOR_WAIT_MS
     while (this._imu.silent(performance.now())) {
       if (performance.now() > deadline) {
-        if (!no && !await this._blocked()) return 'missing'
+        if (!await this._blocked() && !refused) return 'missing'
         return /iPhone|iPad/.test(navigator.userAgent) ? 'deniedIos' : 'denied'
       }
       await pause(50)
@@ -119,7 +158,9 @@ export class Cockpit {
   /** Chrome tells when its own settings hold the sensor back; the others do not know the name. */
   async _blocked() {
     try {
-      return (await navigator.permissions.query({ name: 'accelerometer' })).state !== 'granted'
+      const { state } = await navigator.permissions.query({ name: 'accelerometer' })
+      this.report.setting = state
+      return state !== 'granted'
     } catch {
       return false
     }
