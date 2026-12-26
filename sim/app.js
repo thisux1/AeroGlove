@@ -1,3 +1,4 @@
+import { Coach } from './coach.js'
 import { Cockpit, screenAngle, sensorNote } from './cockpit.js'
 import { clamp, holdButton, leanTurn, Swipe, WRIST_SPEED } from './controls.js'
 import { Course } from './course.js'
@@ -6,6 +7,7 @@ import { isCode, Link, newCode, phoneAddress } from './link.js'
 import { createPanel, setText, showBattery } from './panel.js'
 import { PhoneImu } from './phone.js'
 import { RemoteHand } from './remote.js'
+import { readBest, writeBest } from './save.js'
 import { createFlightView, createHandView } from './scene.js'
 import { createSound } from './sound.js'
 import { browserLanguage, TEXT, translatePage } from './text.js'
@@ -14,7 +16,8 @@ const $ = id => document.getElementById(id)
 const TICK = 0.01
 const MAX_TILT = 35
 const KEY_TILT = 22
-const HINT_MS = 6000
+const GAP_MS = 3000
+const LAP_MS = 6000
 const NEWS_MS = 200
 const PHONE_MS = 4000 // it gives a sign of life every second
 const GONE_MS = 1500 // on the ground, this long without the paired phone ends its turn
@@ -40,8 +43,9 @@ let soundOn = store.get('sound') ?? false
 let state = null
 let sim = null
 let flight = null
-let flyingSince = null
 let crashedAt = null
+let scoredAt = -Infinity
+let finished = null // the lap that has just ended: { lap, gap, best, at }
 let sensorSilent = false
 let turnedInFlight = false
 let link = null // to a phone that is the glove of this screen
@@ -51,7 +55,8 @@ let lastNews = { at: 0 }
 
 const t = key => TEXT[language][key]
 const imu = new PhoneImu()
-const course = new Course(store.get(bestKey), place.hoops)
+const course = new Course(readBest(store.get(bestKey), place.hoops), place.hoops)
+const coach = new Coach(place.hoops, store.get('known'))
 const sound = createSound()
 const panel = createPanel(t)
 const cockpit = new Cockpit({
@@ -95,7 +100,6 @@ function translate() {
   $('place').textContent = t(`place_${placeName}`)
   showCamera()
   showSound()
-  showBest()
   panel.translate()
 }
 
@@ -109,7 +113,11 @@ function showSound() {
 }
 
 function showBest() {
-  $('best').textContent = course.best === null ? '' : `${t('best')} ${course.best.toFixed(1)} s`
+  const gap = course.gap !== null && performance.now() - scoredAt < GAP_MS ? course.gap : null
+  const text = gap !== null ? `${gap < 0 ? '−' : '+'}${Math.abs(gap).toFixed(1)} s`
+    : course.best ? `${t('best')} ${course.best.lap.toFixed(1)} s` : `${t('target')} ${place.targets[0]} s`
+  setText('best', text)
+  $('best').className = gap === null || Math.abs(gap) < 0.05 ? '' : gap < 0 ? 'ahead' : 'behind'
 }
 
 // ---------------------------------------------------------------- MicroPython
@@ -145,7 +153,7 @@ function restart() {
   serial.length = 0
   panel.clear()
   course.reset()
-  flyingSince = null
+  finished = null
   Object.assign(input, { roll: 0, pitch: 0, yaw: 0 })
   swipe.reset()
   // The cockpit cameras turn with the drone, so "forward" has to turn with it too. So does
@@ -245,11 +253,11 @@ function unpair() {
 }
 
 /** The phone shows what this screen says, and vibrates when it is told to. */
-function tellPhone(what, action, idle) {
-  const now = performance.now()
-  if (lastNews.what === what && lastNews.action === action && now - lastNews.at < NEWS_MS) return
-  lastNews = { what, action, at: now }
-  link.send({ say: what, action, idle })
+function tellPhone(news) {
+  const now = performance.now(), text = JSON.stringify(news)
+  if (lastNews.text === text && now - lastNews.at < NEWS_MS) return
+  lastNews = { text, at: now }
+  link.send(news)
 }
 
 function watchPhone(s) {
@@ -374,8 +382,6 @@ function advance(ticks, dt) {
   // What a vibration motor on the glove's ALERT_PIN would do.
   if (state.alert && !was?.alert) buzz(state.drone?.braking ? 40 : 100)
   if (state.drone?.low && was?.drone && !was.drone.low) sound.chime([-5, -12])
-  if (state.state === 'idle') flyingSince = null
-  else flyingSince ??= performance.now()
 
   const hoop = course.next
   const scored = course.update(state.pos, state.t)
@@ -384,12 +390,17 @@ function advance(ticks, dt) {
     sound.chime(scored === 'hoop' ? [7] : scored === 'lap' ? [7, 12] : [7, 12, 16, 19])
     if (scored !== 'hoop' && place.rescue) sim.recharge() // a slow lap takes half a battery
     buzz(scored === 'hoop' ? 15 : 40)
+    scoredAt = performance.now()
+    if (scored !== 'hoop') finished = { lap: course.lastLap, gap: course.gap, at: scoredAt }
+    if (scored === 'best') store.set(bestKey, writeBest(course.best, place.hoops))
+    const known = coach.passed(hoop, controls())
+    if (known) store.set('known', known)
   }
-  if (scored === 'best') {
-    store.set(bestKey, course.best)
-    showBest()
-  }
+  coach.look(state, course.next, controls())
 }
+
+/** What the pilot steers with, as the hints have to name it. */
+const controls = () => sensing() ? 'phone' : !cockpit.on ? 'pad' : touch ? 'swipe' : 'keys'
 
 /** Back in the air at the last hoop, while the clock of the lap runs on. */
 function rescue() {
@@ -405,6 +416,13 @@ function buzz(ms) {
 }
 
 // ---------------------------------------------------------------- Readouts
+
+const HINTS = {
+  tilt: { phone: 'tiltPhone', keys: 'tiltKeys', swipe: 'tiltSwipe', pad: 'flying' },
+  climb: { phone: 'climb', keys: 'climbKeys', swipe: 'climb', pad: 'climb' },
+  descend: { phone: 'descend', keys: 'descendKeys', swipe: 'descend', pad: 'descend' },
+  turn: { phone: 'turnPhone', keys: 'turnKeys', swipe: 'turnSwipe', pad: 'turnPad' },
+}
 
 function message(s) {
   if (link && !remote.known && s.state === 'idle') {
@@ -423,11 +441,18 @@ function message(s) {
   if (s.drone?.braking) return 'braking'
   if (s.drone?.blind) return 'blind'
   if (s.state === 'flying' && s.drone?.low) return 'batteryLow'
-  if (s.state === 'flying') return sensing() ? 'flyingLean' : cockpit.on && !touch ? 'flyingKeys' : 'flying'
+  if (s.state === 'flying') return coach.lesson ? HINTS[coach.lesson][controls()] : sensing() ? 'flyingLean' : 'flying'
   if (s.gloveFlying) return 'outOfSync'
   if (sensing()) return 'takeOffPhone'
   if (cockpit.on) return touch ? 'takeOffTap' : 'takeOffKeys'
   return 'takeOff'
+}
+
+/** How the lap went, and what to aim for in the next one. */
+function lapNote({ gap }) {
+  const how = gap === null ? t('lapFirst') : t(gap < 0 ? 'lapBest' : 'lapSlower').replace('{gap}', Math.abs(gap).toFixed(1))
+  const target = place.targets.find(target => target < course.best.lap)
+  return target ? `${how} ${t('lapTarget').replace('{target}', target)}` : how
 }
 
 function note() {
@@ -438,23 +463,29 @@ function note() {
 function showStage(s) {
   const what = message(s)
   const flying = s.state === 'flying'
-  setText('message', t(what))
-  const text = note()
+  // Warnings go first; the end of a lap only takes the place of hints.
+  const ended = flying && (coach.lesson || what.startsWith('flying')) && finished && performance.now() - finished.at < LAP_MS
+  setText('message', ended ? `${finished.lap.toFixed(1)} s` : t(what))
+  const text = ended ? lapNote(finished) : note()
   $('note').hidden = !text
   setText('note', text)
-  // Once the pilot is under way, the instructions leave the view.
-  const known = what.startsWith('flying') && performance.now() - flyingSince > HINT_MS
-  document.querySelector('header').classList.toggle('quiet', known)
+  const header = document.querySelector('header')
+  header.classList.toggle('result', Boolean(ended))
+  // A pilot who needs no hint gets a free view.
+  header.classList.toggle('quiet', !ended && !coach.lesson && what.startsWith('flying'))
+  $('up').classList.toggle('wanted', coach.climb > 0)
+  $('down').classList.toggle('wanted', coach.climb < 0)
   document.body.classList.toggle('flying', flying)
   const action = s.crashed ? (place.rescue ? 'resume' : 'again') : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'
   setText('actionLabel', t(action))
   $('pairing').hidden = what !== 'scan'
-  if (link) tellPhone(what, action, s.state === 'idle')
+  if (link) tellPhone({ say: what, action, idle: s.state === 'idle', climb: coach.climb })
   $('relevel').hidden = s.state !== 'idle'
   setText('relevel', t(cockpit.failed ? 'retry' : 'relevel'))
   $('camera').hidden = cockpit.failed && s.state === 'idle' // a narrow phone has no room for both
 
   $('race').hidden = !flying
+  showBest()
   setText('hoop', `${t('hoop')} ${course.next + 1}/${place.hoops.length}`)
   const elapsed = course.elapsed(s.t)
   showBattery('charge', s.drone)

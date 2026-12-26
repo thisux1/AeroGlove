@@ -57,6 +57,9 @@ function show() {
   setText('relevel', t(cockpit.failed ? 'retry' : 'relevel'))
   setText('actionLabel', t(news?.action ?? 'takeOffButton'))
   document.body.classList.toggle('flying', news?.idle === false)
+  const climb = message === news?.say ? news.climb : 0
+  $('up').classList.toggle('wanted', climb > 0)
+  $('down').classList.toggle('wanted', climb < 0)
 }
 
 function translate() {

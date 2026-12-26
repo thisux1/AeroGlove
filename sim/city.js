@@ -1,7 +1,7 @@
 // The city: puts together what plan.js lays out, and lights it.
 import * as THREE from 'three'
 import { landmark, layBuildings } from './buildings.js'
-import { CITY_HOOPS } from './course.js'
+import { CITY_HOOPS, CITY_TARGETS } from './course.js'
 import { BOATS, CRANES, dressGardens, dressRiverside, dressRoofs, dressStreets } from './dressing.js'
 import { facadeMaterial } from './facade.js'
 import { buildGardens, PLACES } from './gardens.js'
@@ -21,6 +21,7 @@ const signal = ({ x, y, heading }) => ({ name: 'signal', at: [x, y, 0], turn: he
 
 export const city = {
   hoops: CITY_HOOPS,
+  targets: CITY_TARGETS,
   rescue: { after: 1.5, start: { at: [0, 0, 0.8], heading: 0 } }, // a crash costs time, not the lap
   far: 130,
   exposure: 1.12,

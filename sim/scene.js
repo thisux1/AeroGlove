@@ -48,8 +48,11 @@ function halo() {
   return new THREE.CanvasTexture(canvas)
 }
 
+const TUBE = 0.018 // m, half as thick as the hoop
+const LINE = 0.0085 // of the height of the picture
+
 function buildHoops(scene, hoops) {
-  const tube = new THREE.TorusGeometry(HOOP_RADIUS + 0.02, 0.018, 12, 72), map = windings()
+  const tube = new THREE.TorusGeometry(HOOP_RADIUS + 0.02, TUBE, 12, 72), map = windings()
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).scale((HOOP_RADIUS + 0.02) / 0.4, (HOOP_RADIUS + 0.02) / 0.4, 1), new THREE.MeshBasicMaterial({
     map: halo(), color: 0x7fcf95, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
   const rings = hoops.map(({ at, heading }) => {
@@ -60,7 +63,29 @@ function buildHoops(scene, hoops) {
     scene.add(ring)
     return ring
   })
-  return { rings, glow }
+  return { rings, glow, beacon: buildBeacon(tube) }
+}
+
+/** Two flat lines, light on dark, that keep the next hoop readable however far away it is. */
+function buildBeacon(tube) {
+  const line = (color, side) => {
+    const thick = { value: 0 }, material = new THREE.MeshBasicMaterial({ color, side, fog: false, toneMapped: false })
+    material.onBeforeCompile = shader => {
+      shader.uniforms.thick = thick
+      shader.vertexShader = `uniform float thick;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * thick;')}`
+    }
+    const mesh = new THREE.Mesh(tube, material)
+    mesh.userData.thick = thick
+    return mesh
+  }
+  const light = line(0xc4e6c4, THREE.FrontSide), dark = line(0x22382a, THREE.BackSide), both = new THREE.Group().add(light, dark)
+  /** `height` is how much of the world the picture spans at the hoop, in metres. Close up the hoop itself is enough. */
+  both.userData.show = height => {
+    light.userData.thick.value = LINE / 2 * height - TUBE
+    dark.userData.thick.value = light.userData.thick.value + LINE / 3 * height
+    both.visible = light.userData.thick.value > 0.001
+  }
+  return both
 }
 
 /** Soft spot right below the drone: the one cue that tells its height at a glance. */
@@ -93,7 +118,7 @@ export function createFlightView(canvas, place) {
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x14120f)
-  const { rings, glow } = buildHoops(scene, place.hoops)
+  const { rings, glow, beacon } = buildHoops(scene, place.hoops)
   const sparks = new Sparks(scene)
   const { drone, props, lamps } = buildDrone()
   drone.scale.setScalar(DRONE_SCALE)
@@ -214,7 +239,7 @@ export function createFlightView(canvas, place) {
         const size = ring.scale.x + ((active ? 1.03 : 1) - ring.scale.x) * ease(8, dt)
         ring.scale.setScalar(size)
       })
-      if (glow.parent !== rings[next]) rings[next].add(glow)
+      if (glow.parent !== rings[next]) rings[next].add(glow, beacon)
 
       if (mode === 'free') {
         goal.copy(drone.position).setY(height * 0.6 + 0.3)
@@ -238,6 +263,7 @@ export function createFlightView(canvas, place) {
         fov: mode === 'free' ? 46 : landscape ? 62 : 78,
         inset: mode === 'free' ? inset : 0,
       })
+      beacon.userData.show(2 * Math.tan(camera.fov * RAD / 2) * camera.position.distanceTo(rings[next].position))
       if (!around) return
       const { height: pixels } = renderer.domElement
       around.update(dt, { drone: drone.position, power: Math.max(...s.motors), pixels, camera })

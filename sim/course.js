@@ -26,6 +26,11 @@ export const CITY_HOOPS = [
   { at: [-4.5, 5.2, 1.6], heading: 270 },
 ]
 
+// Lap times to aim for, in seconds. They come from the simulated pilot of the tests at three
+// speeds, not from people.
+export const TARGETS = [45, 30, 22]
+export const CITY_TARGETS = [120, 90, 70]
+
 /** Point where the segment a-b goes through the hoop, or null. */
 export function crossing({ at, heading }, a, b, radius = HOOP_RADIUS) {
   const h = heading * Math.PI / 180
@@ -39,6 +44,7 @@ export function crossing({ at, heading }, a, b, radius = HOOP_RADIUS) {
 
 /** Hoops in order; the clock runs from the first hoop until the first hoop again. */
 export class Course {
+  /** `best` is { lap, splits }: the time of the lap and at each of its hoops. */
   constructor(best = null, hoops = HOOPS) {
     this.best = best
     this.hoops = hoops
@@ -49,6 +55,8 @@ export class Course {
     this.next = 0
     this.startedAt = null
     this.lastLap = null
+    this.gap = null // at the last hoop, seconds behind the best lap; negative is ahead of it
+    this._splits = [0]
     this._was = null
   }
 
@@ -67,15 +75,21 @@ export class Course {
     const from = this._was
     this._was = position
     if (!from || !crossing(this.hoops[this.next], from, position)) return null
-    const first = this.next === 0
-    this.next = (this.next + 1) % this.hoops.length
-    if (!first) return 'hoop'
-    const lap = this.startedAt === null ? null : t - this.startedAt
+    const hoop = this.next, time = this.elapsed(t), { best } = this
+    this.next = (hoop + 1) % this.hoops.length
+    if (hoop !== 0) {
+      this._splits[hoop] = time
+      this.gap = best?.splits ? time - best.splits[hoop] : null
+      return 'hoop'
+    }
+    const splits = this._splits
+    this._splits = [0]
     this.startedAt = t
-    if (lap === null) return 'hoop'
-    this.lastLap = lap
-    if (this.best !== null && lap >= this.best) return 'lap'
-    this.best = lap
+    if (time === null) return 'hoop'
+    this.lastLap = time
+    this.gap = best && time - best.lap
+    if (best && time >= best.lap) return 'lap'
+    this.best = { lap: time, splits }
     return 'best'
   }
 

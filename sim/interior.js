@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { buildAir } from './air.js'
 import { DRAWINGS, LAMPS, layAttic, LIGHT_RANGE, SHADE_GLOW, SUN, WINDOW } from './attic.js'
-import { HOOPS } from './course.js'
+import { HOOPS, TARGETS } from './course.js'
 
 const VIEW = { azimuth: 137, bottom: -9.6, top: 43.2 } // degrees that view.webp covers
 const FLIGHT_AREA = 4
@@ -267,6 +267,7 @@ function sunbeam(resolution) {
 
 export const attic = {
   hoops: HOOPS,
+  targets: TARGETS,
   far: 100,
   exposure: 1.25,
   orbit: { from: [0.5, 0.3, 1.9], most: 4.5 },

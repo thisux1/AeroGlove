@@ -201,7 +201,7 @@ export function flyLap(page, { hoops, limit = 90, crash = null, crashAt = null, 
     aloft ||= state.pos[2] >= 0.6
     if (state.state !== 'flying' || !aloft) continue
     press = pilot.steer(state, 1 / 50)
-    if (course.update(state.pos, state.t) === 'best') return course.best
+    if (course.update(state.pos, state.t) === 'best') return course.best.lap
   }
   throw new Error(`phone: no lap in ${limit} s, stuck at hoop ${course.next + 1}, drone at ${state.pos.map(v => v.toFixed(2))}`)
 }
