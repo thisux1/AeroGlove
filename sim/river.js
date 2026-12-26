@@ -664,10 +664,11 @@ void main() {
   float toSun = max(dot(way, sun), 0.0);
   float fine = clamp(1.5 - pixel / 0.09, 0.0, 1.0), coarse = clamp(1.5 - pixel / 0.3, 0.0, 1.0);
   vec2 drift = vec2(time * 0.5, -time * 0.4);
-  vec2 facet = (vec2(noise(p * 9.0 + drift * 5.0), noise(p * 9.0 + 17.0 - drift * 4.0)) - 0.5) * 0.34 * fine
+  vec2 facet = (vec2(noise(p * 6.0 + drift * 5.0), noise(p * 6.0 + 17.0 - drift * 4.0)) - 0.5) * 0.34 * fine
     + (vec2(noise(p * 3.1 + drift * 2.0), noise(p * 3.1 + 5.0 - drift)) - 0.5) * 0.2 * coarse;
   vec3 flash = reflect(-view, normalize(normal + vec3(facet.y, 0.0, facet.x)));
-  float hit_ = smoothstep(0.9925, 0.9985, dot(flash, sun)) * coarse;
+  float faces = dot(flash, sun), blur = fwidth(faces);
+  float hit_ = smoothstep(0.988 - blur, 0.999 + blur, faces) * coarse;
   float sheen = pow(toSun, mix(60.0, 90.0, coarse)) * mix(0.75, 0.3, coarse) + pow(toSun, 14.0) * 0.13;
   vec3 glint = vec3(1.0, 0.72, 0.42) * open * (hit_ * 1.1 + sheen);
 
