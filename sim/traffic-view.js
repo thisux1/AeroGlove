@@ -1,7 +1,10 @@
-// Shows traffic.js: one instanced draw per kind of vehicle, one for the soft shadows under
-// everything, one for the tail lights, one for the traffic lights and one for the people.
+// Shows traffic.js: one instanced draw per kind of vehicle, one for the shadows of everything, one
+// for the tail lights, one for the traffic lights and one for the people. Only those in sight.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { GAIT, personGeometry, personMaterial } from './people.js'
+import { SCALE, SQUARE } from './plan.js'
+import { shadeMaterial } from './shade.js'
 import { ROAD_LEVEL } from './streets.js'
 import { KINDS, PAINTS, PARKED, SIZES } from './traffic.js'
 
@@ -13,7 +16,7 @@ const TAILS = {
   van: [1.01, 0.89], taxi: [0.9, 0.62], bus: [0.93, 1.11], truck: [0.8, 0.86],
 }
 
-/** A box from `x`, `y` (up), `z` middle points; `paint` 1 takes the colour of the copy, 2 a skin tone, 3 is glass. */
+/** A box from `x`, `y` (up), `z` middle points; `paint` 1 takes the colour of the copy, 3 is glass. */
 function box([w, h, d], [x, y, z], color, paint = 0) {
   const geometry = new THREE.BoxGeometry(w, h, d).translate(x, y, z)
   const tint = new THREE.Color(color), count = geometry.attributes.position.count
@@ -58,23 +61,12 @@ function signalLamps(lights, group) {
   }
 }
 
-/** 48 triangles. */
-function person() {
-  return mergeGeometries([
-    box([0.16, 0.82, 0.14], [0, 0.41, 0.1], '#3d3933'),
-    box([0.16, 0.82, 0.14], [0, 0.41, -0.1], '#3d3933'),
-    box([0.24, 0.62, 0.44], [0, 1.12, 0], '#ffffff', 1),
-    box([0.22, 0.25, 0.21], [0, 1.575, 0], '#ffffff', 2),
-  ])
-}
-
 function paintedMaterial() {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute float paint;\nvarying float vGlass;\n' + shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
       vGlass = step(2.5, paint);
       if (paint > 2.5) vColor.rgb = color.rgb;
-      else if (paint > 1.5) vColor.rgb = mix(vec3(0.09, 0.04, 0.02), vec3(0.62, 0.38, 0.24), fract(float(gl_InstanceID) * 0.618));
       else vColor.rgb = color.rgb * mix(vec3(1.0), instanceColor.rgb, paint);`)
     shader.fragmentShader = 'varying float vGlass;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.08, vGlass);')
@@ -83,21 +75,11 @@ function paintedMaterial() {
   return material
 }
 
-function shadowMaterial() {
-  const material = new THREE.MeshBasicMaterial({ color: 0x171614, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec2 vSpot;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xz * 2.0;')
-    shader.fragmentShader = 'varying vec2 vSpot;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.a = 0.62 * (1.0 - smoothstep(0.6, 1.0, abs(vSpot.x))) * (1.0 - smoothstep(0.5, 1.0, abs(vSpot.y)));`)
-  }
-  return material
-}
-
 function instanced(geometry, material, count, group) {
   const mesh = new THREE.InstancedMesh(geometry, material, count)
   mesh.frustumCulled = false
   mesh.castShadow = false
-  mesh.receiveShadow = !material.transparent
+  mesh.receiveShadow = true
   group.add(mesh)
   return mesh
 }
@@ -113,73 +95,116 @@ function place(mesh, i, x, y, level, heading, sx = 1, sy = 1, sz = 1) {
   e[o + 12] = -y, e[o + 13] = level, e[o + 14] = -x, e[o + 15] = 1
 }
 
-/** `props` has the models. `group` is in metres of the city, so it goes where the rest of the town is. */
-export function createTrafficView(traffic, walkers, props) {
-  const group = new THREE.Group()
+/** The mosaic of the square lies on the pavement. */
+const floorAt = (x, y) => Math.abs(x) < SQUARE.x[1] + 4 && Math.abs(y) < SQUARE.y[1] + 4 ? 0.04 : 0
+
+const WALKERS_REACH = 150 // metres: a person is three pixels tall there
+
+/** What the camera can see, in metres of the city. */
+class Sight {
+  constructor() {
+    this.frustum = new THREE.Frustum()
+    this.ball = new THREE.Sphere()
+    this.eye = [0, 0]
+  }
+
+  look(camera) {
+    camera.updateMatrixWorld()
+    this.frustum.setFromProjectionMatrix(this.matrix = (this.matrix ?? new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    this.eye = [-camera.position.z / SCALE, -camera.position.x / SCALE]
+  }
+
+  /** `room` is the radius around the thing that has to stay out of the picture, shadow included. */
+  sees(x, y, room, reach = Infinity) {
+    if (Math.hypot(x - this.eye[0], y - this.eye[1]) > reach) return false
+    this.ball.center.set(-y * SCALE, 0, -x * SCALE)
+    this.ball.radius = room * SCALE
+    return this.frustum.intersectsSphere(this.ball)
+  }
+}
+
+/** One more value for each copy of a mesh. */
+function perCopy(mesh, name, size) {
+  const attribute = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * size), size)
+  mesh.geometry.setAttribute(name, attribute.setUsage(THREE.DynamicDrawUsage))
+  return attribute
+}
+
+/**
+ * `props` has the models, `sun` points at the sun. `group` is in metres of the city, so it goes
+ * where the rest of the town is.
+ */
+export function createTrafficView(traffic, walkers, props, sun) {
+  const group = new THREE.Group(), sight = new Sight()
   const { vehicles } = traffic, people = walkers.list
   const paints = PAINTS.map(color => new THREE.Color(color))
   const material = paintedMaterial()
 
-  const shadows = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial(), vehicles.length + PARKED.length + people.length, group)
-  const shade = (i, v, level) => place(shadows, i, v.x, v.y, level, v.heading, SIZES[v.kind][0] + 0.7, 1, SIZES[v.kind][1] + 0.7)
-
-  const meshes = {}, slot = []
-  for (const kind of KINDS) {
-    const moving = vehicles.filter(v => v.kind === kind), parked = PARKED.filter(p => p.kind === kind)
-    if (!moving.length && !parked.length) continue
-    const mesh = meshes[kind] = instanced(vehicle(props.get(kind)), material, moving.length + parked.length, group)
-    moving.concat(parked).forEach((v, i) => {
-      mesh.setColorAt(i, paints[v.color])
-      place(mesh, i, v.x, v.y, ROAD_LEVEL, v.heading)
-    })
-    moving.forEach((v, i) => slot[v.id] = i)
+  const shades = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeMaterial(sun), vehicles.length + PARKED.length + people.length, group)
+  const bodies = perCopy(shades, 'body', 4)
+  const shade = (x, y, level, heading, long, wide, tall, steps) => {
+    place(shades, shades.count, x, y, level + 0.02, heading)
+    bodies.setXYZW(shades.count++, long, wide, tall, steps)
   }
-  PARKED.forEach((p, i) => shade(vehicles.length + i, p, ROAD_LEVEL + 0.02))
+
+  const meshes = {}
+  for (const kind of KINDS) {
+    const count = vehicles.filter(v => v.kind === kind).length + PARKED.filter(p => p.kind === kind).length
+    if (!count) continue
+    meshes[kind] = instanced(vehicle(props.get(kind)), material, count, group)
+    meshes[kind].setColorAt(0, paints[0]) // makes room for the colours
+  }
 
   const lamps = mergeGeometries([box([0.06, 0.13, 0.24], [0, 0, 1], '#ffffff'), box([0.06, 0.13, 0.24], [0, 0, -1], '#ffffff')])
   const tails = instanced(lamps, new THREE.MeshBasicMaterial(), vehicles.length, group)
   const dim = new THREE.Color(0.2, 0.02, 0.015), bright = new THREE.Color(1.1, 0.02, 0.01)
-  const lit = vehicles.map(v => {
-    tails.setColorAt(v.id, dim)
-    return false
-  })
+  tails.setColorAt(0, dim)
 
-  const folk = instanced(person(), material, people.length, group)
-  people.forEach((w, i) => folk.setColorAt(i, paints[w.color]))
-  const first = vehicles.length + PARKED.length
+  const folk = instanced(personGeometry(), personMaterial(), people.length, group), gaits = perCopy(folk, 'gait', 2)
+  folk.setColorAt(0, paints[0])
 
-  const showLights = signalLamps(traffic.lights, group)
+  const showLights = signalLamps(traffic.lights, group), drawn = [shades, tails, folk, ...Object.values(meshes)]
 
+  const car = v => {
+    const [long, wide, tall] = SIZES[v.kind], mesh = meshes[v.kind]
+    if (!sight.sees(v.x, v.y, long / 2 + tall * 2.5)) return false
+    mesh.setColorAt(mesh.count, paints[v.color])
+    place(mesh, mesh.count++, v.x, v.y, ROAD_LEVEL, v.heading)
+    shade(v.x, v.y, ROAD_LEVEL, v.heading, long, wide, tall, -1)
+    return true
+  }
   const draw = () => {
     showLights()
-    for (let i = 0; i < vehicles.length; i++) {
-      const v = vehicles[i], mesh = meshes[v.kind], [length] = SIZES[v.kind]
-      place(mesh, slot[v.id], v.x, v.y, ROAD_LEVEL, v.heading)
-      mesh.instanceMatrix.needsUpdate = true
-      shade(i, v, ROAD_LEVEL + 0.02)
-      const back = length / 2 + 0.02
-      place(tails, i, v.x - Math.cos(v.heading * RAD) * back, v.y - Math.sin(v.heading * RAD) * back,
+    for (const mesh of drawn) mesh.count = 0
+    PARKED.forEach(car)
+    for (const v of vehicles) {
+      if (!car(v)) continue
+      const back = SIZES[v.kind][0] / 2 + 0.02
+      tails.setColorAt(tails.count, v.braking ? bright : dim)
+      place(tails, tails.count++, v.x - Math.cos(v.heading * RAD) * back, v.y - Math.sin(v.heading * RAD) * back,
         ROAD_LEVEL + TAILS[v.kind][0], v.heading, 1, 1, TAILS[v.kind][1])
-      if (lit[i] !== v.braking) {
-        lit[i] = v.braking
-        tails.setColorAt(i, v.braking ? bright : dim)
-        tails.instanceColor.needsUpdate = true
-      }
     }
-    for (let i = 0; i < people.length; i++) {
-      const w = people[i]
-      place(folk, i, w.x, w.y, w.bob, w.heading, w.size, w.size, w.size)
-      place(shadows, first + i, w.x, w.y, 0.02, w.heading, 0.8, 1, 0.8)
+    people.forEach((w, i) => {
+      if (!sight.sees(w.x, w.y, 4, WALKERS_REACH)) return
+      const level = floorAt(w.x, w.y), steps = (w.walked * GAIT / w.size % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)
+      folk.setColorAt(folk.count, paints[w.color])
+      gaits.setXY(folk.count, steps, i)
+      place(folk, folk.count++, w.x, w.y, level, w.heading, w.size, w.size, w.size)
+      shade(w.x, w.y, level, w.heading, 0.2, 0.3, 1.75 * w.size, steps)
+    })
+    for (const mesh of drawn) {
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
-    folk.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = shadows.instanceMatrix.needsUpdate = true
+    bodies.needsUpdate = gaits.needsUpdate = true
   }
-  draw()
 
   return {
     group,
-    update(dt) {
+    update(dt, camera) {
       traffic.update(dt)
       walkers.update(dt)
+      sight.look(camera)
       draw()
     },
   }

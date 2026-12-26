@@ -76,7 +76,7 @@ export const city = {
       town.add(crowd.mesh)
       return crowd
     })
-    const life = createTrafficView(createTraffic(7), createWalkers(8, Object.values(PLACES).flat().map(({ at }) => at)), props)
+    const life = createTrafficView(createTraffic(7), createWalkers(8, Object.values(PLACES).flat().map(({ at }) => at)), props, SUN.towards)
     town.add(life.group)
     return {
       update(dt, { camera }) {
@@ -85,7 +85,7 @@ export const city = {
         gardens.update(time.value)
         const { x, y, z } = camera.position
         for (const crowd of crowds) crowd.look(-z / SCALE, -x / SCALE, y / SCALE)
-        life.update(dt)
+        life.update(dt, camera)
       },
     }
   },

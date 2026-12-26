@@ -560,7 +560,7 @@ export function createWalkers(seed = 2, avoid = []) {
       loop = [x[0] + inset, x[1] - inset, y[0] + inset, y[1] - inset]
     }
     list.push({
-      x: 0, y: 0, heading: 0, bob: 0, color: Math.floor(rnd() * PAINTS.length), size: rnd(0.93, 1.06),
+      x: 0, y: 0, heading: 0, walked: 0, color: Math.floor(rnd() * PAINTS.length), size: rnd(0.93, 1.06),
       loop, t: rnd(0, 400), pace: rnd(1, 1.5) * (rnd() < 0.5 ? -1 : 1),
     })
   }
@@ -576,7 +576,7 @@ export function createWalkers(seed = 2, avoid = []) {
       w.x = here[0]
       w.y = here[1]
       w.heading = Math.atan2(after[1] - before[1], after[0] - before[0]) * DEG
-      w.bob = Math.abs(Math.sin(w.t * 4.2)) * 0.06
+      w.walked = w.t * way // metres, for the steps
     }
   }
   update(0)
