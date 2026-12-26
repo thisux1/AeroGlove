@@ -12,6 +12,7 @@ import './course.mjs'
 import { testLink } from './link.mjs'
 import { flyLap, flyWithPhone } from './phone.mjs'
 import { flyFromAfar, testButtons } from './remote.mjs'
+import { testSensors } from './sensors.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -141,6 +142,7 @@ const parts = {
     flyFromAfar((await simulator()).pyimport('browser'))
   },
   link: testLink,
+  sensors: testSensors,
   attic: async () => testAttic((await simulator()).pyimport('room')),
 }
 const wanted = process.argv.slice(2)

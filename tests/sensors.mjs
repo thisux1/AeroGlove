@@ -1,0 +1,64 @@
+// What the cockpit makes of the ways browsers hand over the motion sensor, or do not.
+import { Cockpit } from '../sim/cockpit.js'
+import { PhoneImu } from '../sim/phone.js'
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+const reading = Object.assign(new Event('devicemotion'), {
+  accelerationIncludingGravity: { x: 0, y: 5, z: 8 }, rotationRate: { alpha: 0, beta: 0, gamma: 0 },
+})
+const PROMPT = 400
+
+/** `answer` is what requestPermission does; the sensor speaks from `from` milliseconds on. */
+async function enter({ answer, from = Infinity, setting, agent = 'Android' }) {
+  const page = new EventTarget(), log = []
+  const kind = answer ? { requestPermission: () => { log.push('asked'); return answer() } } : {}
+  const document = Object.assign(new EventTarget(), {
+    body: { classList: { add() {}, remove() {} } }, fullscreenEnabled: true, fullscreenElement: null, exitFullscreen() {},
+    documentElement: { requestFullscreen: async () => { log.push('full screen'); document.fullscreenElement = {} } },
+  })
+  const globals = {
+    window: { DeviceMotionEvent: kind, DeviceOrientationEvent: kind }, document, isSecureContext: true,
+    addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page),
+    matchMedia: () => ({ matches: true }), history: { pushState() {}, back() {} },
+    screen: { orientation: Object.assign(new EventTarget(), { angle: 90, lock: async () => {}, unlock() {} }) },
+    navigator: { userAgent: agent, permissions: { query: async () => { if (!setting) throw new TypeError(); return { state: setting } } } },
+  }
+  for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+
+  let readied = 0
+  const imu = new PhoneImu(), started = performance.now()
+  const cockpit = new Cockpit({ imu, ready: () => { readied++; imu.settle(90) }, turned() {}, left() {} })
+  const speaking = setInterval(() => { if (performance.now() - started >= from) page.dispatchEvent(reading) }, 16)
+  await cockpit.enter()
+  const first = cockpit.sensor
+  if (from > 1500 && from < Infinity) await pause(from - 1500 + 200)
+  clearInterval(speaking)
+  const sensor = cockpit.sensor
+  cockpit.leave()
+  return { first, sensor, readied, log: log.join(', ') }
+}
+
+const says = value => async () => value
+const later = value => () => pause(PROMPT).then(() => value)
+const CASES = [
+  ['a browser that does not ask', { from: 0 }, 'live'],
+  ['a yes', { from: 0, answer: says('granted') }, 'live'],
+  ['a yes after a while', { from: PROMPT, answer: later('granted') }, 'live'],
+  ['an odd answer from a sensor that works', { from: 0, answer: says('prompt') }, 'live'],
+  ['an error from a sensor that works', { from: 0, answer: () => Promise.reject(new Error('NotAllowedError')) }, 'live'],
+  ['a sensor that takes long to wake', { from: 2000 }, 'live', 'missing'],
+  ['a no', { answer: says('denied') }, 'denied'],
+  ['a no on an iPhone', { answer: says('denied'), agent: 'iPhone' }, 'deniedIos'],
+  ['a block in the settings of Chrome', { setting: 'denied' }, 'denied'],
+  ['silence', { setting: 'granted' }, 'missing'],
+]
+
+export async function testSensors() {
+  for (const [name, how, sensor, first = sensor] of CASES) {
+    const got = await enter(how)
+    const order = how.answer ? 'asked, asked, full screen' : 'full screen'
+    const ok = got.sensor === sensor && got.first === first && got.readied === (first === sensor ? 1 : 2) && got.log === order
+    console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}: ${got.sensor}`)
+    if (!ok) throw new Error(`sensors: ${name}: ${JSON.stringify(got)}`)
+  }
+}

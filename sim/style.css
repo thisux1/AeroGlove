@@ -188,7 +188,7 @@ footer a { display: inline-block; padding: 10px 0; color: var(--sage); }
 .immersive nav { inset: max(12px, env(safe-area-inset-top)) var(--edge-x) auto; }
 .immersive header { inset: max(68px, calc(env(safe-area-inset-top) + 60px)) var(--edge-x) auto; text-align: center; transition: opacity 300ms; }
 .immersive #message { max-width: 24ch; margin-inline: auto; font-size: clamp(22px, 5.2vmin, 40px); }
-.immersive #note { margin-inline: auto; color: var(--bone); }
+.immersive #note { width: fit-content; max-width: 60ch; margin-inline: auto; padding: 8px 14px; border-radius: 12px; background: rgb(20 18 15 / 0.78); color: var(--bone); text-wrap: pretty; }
 .immersive header p { text-shadow: 0 1px 14px rgb(20 18 15 / 0.9); }
 .immersive header.quiet { opacity: 0; }
 .immersive #race { top: max(20px, env(safe-area-inset-top)); }
