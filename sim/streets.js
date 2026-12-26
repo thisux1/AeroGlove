@@ -194,8 +194,19 @@ const PAINT = `
     base *= 0.84 + 0.2 * patchy + 0.14 * seen * (hash(floor(q)) - 0.5) + 0.1 * (grain - 0.5);
     base *= 1.0 - 0.3 * seen * (1.0 - smoothstep(0.01, 0.045 + far, min(joint.x, joint.y)));
   } else if (kind < 4.5) {
-    base *= 0.62 + 0.6 * patchy + 0.35 * (grain - 0.5);
-    base = mix(base, base * vec3(1.25, 1.1, 0.7), noise(town * 0.05));
+    // Mown in lanes there and back, which tells how fast one flies. Blades and daisies up close.
+    float near_ = clamp(1.5 - far / 0.04, 0.0, 1.0), middle = clamp(1.5 - far / 0.22, 0.0, 1.0);
+    base *= 0.66 + 0.5 * patchy + 0.24 * (grain - 0.5);
+    base *= 1.0 + 0.15 * (smoothstep(-0.3, 0.3, sin(town.y * 1.5708 + 0.8 * noise(town * 0.3))) - 0.5) * clamp(1.6 - far / 0.9, 0.0, 1.0);
+    base = mix(base, base * vec3(1.32, 1.12, 0.66), smoothstep(0.2, 0.9, noise(town * 0.05)));
+    if (middle > 0.0) {
+      float tuft = noise(town * vec2(4.1, 3.3) + 9.0);
+      base *= 1.0 + middle * 0.34 * (tuft - 0.5) + near_ * 0.6 * (noise(vec2(town.x * 31.0 + town.y * 7.0, town.y * 12.0)) - 0.5);
+      vec2 spot = fract(town * 1.7) - 0.5, cell = floor(town * 1.7);
+      vec2 off = vec2(hash(cell), hash(cell + 51.0)) * 0.7 - 0.35;
+      float daisy = step(0.9 + 0.09 * noise(town * 0.21), hash(cell + 17.0)) * (1.0 - smoothstep(0.05, 0.08 + far, length(spot - off)));
+      base = mix(base, vec3(0.62, 0.56, 0.36), daisy * clamp(1.5 - far / 0.12, 0.0, 1.0) * 0.8);
+    }
   }
   diffuseColor.rgb = base;
 }
