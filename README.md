@@ -27,7 +27,7 @@ way; flick it upwards and the drone takes off or lands. Both ends run MicroPytho
 ### ❯ simulator
 
 <div align="center">
-  <img src="./docs/simulator.webp?v=5" alt="Immersive mode: a small drone flies through hoops over a city, steered by tilting a phone" width="100%"/>
+  <img src="./docs/simulator.webp?v=6" alt="Immersive mode: a small drone flies through hoops over a city, steered by tilting a phone" width="100%"/>
 </div>
 
 Fly without the hardware, on a phone or a computer: **<https://aeroglove.pages.dev>**. The page
@@ -76,7 +76,7 @@ On the computer, `python -m http.server` is enough: open <http://localhost:8000/
 | `C` | Camera behind or on board, in immersive mode |
 
 <div align="center">
-  <img src="./docs/simulator-panel.webp?v=5" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
+  <img src="./docs/simulator-panel.webp?v=6" alt="The desktop page: flight view, hand controls and a panel that follows the signal from hand to radio to drone" width="100%"/>
 </div>
 
 The side panel follows the signal from hand to radio to drone. Break it anywhere: unplug the
@@ -385,7 +385,8 @@ sim/            simulator
   plan.js                   the city as data, for the picture and for the walls
   city.js · sky.js          puts the city together and lights it
   buildings.js · facade.js · streets.js · river.js · gardens.js      what it is built of
-  trees.js · props.js · dressing.js · traffic.js · traffic-view.js      what stands and moves in it
+  trees.js · props.js · dressing.js      what stands in it
+  traffic.js · traffic-view.js · people.js · birds.js · shade.js      what moves in it, and its shadows
   fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
 pair/ · functions/     introduce the phone to the screen, on Cloudflare
 tests/          CPython, MicroPython and browser tests
