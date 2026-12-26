@@ -1,6 +1,7 @@
 // The river, its quays and two bridges, and everything beyond the last streets up to the hills.
 import * as THREE from 'three'
 import { GLSL, KIND } from './facade.js'
+import { GRAIN, GRAIN_GLSL } from './grain.js'
 import { BRIDGES, DECK, FLOOR, randomFrom, RIVER, WATER } from './plan.js'
 import { GROUND } from './streets.js'
 
@@ -87,14 +88,16 @@ class Solid {
   }
 }
 
-function solidMaterial() {
+function solidMaterial(grain) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
   material.onBeforeCompile = shader => {
+    shader.uniforms.grainMap = { value: grain }
     shader.vertexShader = 'attribute vec3 surf;\nvarying vec3 vSurf;\n' + shader.vertexShader
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvSurf = surf;')
-    shader.fragmentShader = `varying vec3 vSurf;\nconst vec3 HILL_AIR = vec3(0.60, 0.68, 0.70);\n${GLSL}` + shader.fragmentShader
+    shader.fragmentShader = `varying vec3 vSurf;\nconst vec3 HILL_AIR = vec3(0.60, 0.68, 0.70);\nconst float STONE = ${GRAIN.stone}.0;\n${GLSL}${GRAIN_GLSL}` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float surf = floor(vSurf.z + 0.5);
+        float surf = floor(vSurf.z + 0.5), matte = roughness;
+        vec2 lean = vec2(0.0);
         vec2 at = vSurf.xy, px = max(fwidth(at), vec2(1e-4));
         float wide = max(px.x, px.y);
         if (surf == 1.0 || surf == 4.0) {
@@ -104,7 +107,11 @@ function solidMaterial() {
           float seen = clamp(1.5 - wide / 0.18, 0.0, 1.0);
           diffuseColor.rgb *= 1.0 + seen * 0.22 * (hash(floor(block)) - 0.5);
           diffuseColor.rgb *= 1.0 - 0.32 * seen * (1.0 - smoothstep(0.012, 0.03 + wide, min(edge.x, edge.y)));
-          diffuseColor.rgb *= 0.86 + 0.26 * noise(at * 0.45);
+          vec4 skin = grain(at, STONE), broad = grain(at.yx / 6.3 + 0.37, STONE);
+          diffuseColor.rgb *= (0.98 + 1.0 * (broad.z - 0.47)) * (1.0 + 1.3 * (skin.z - 0.47));
+          vec2 size = vec2(1.25, 0.55), tilt = vec2(hash(floor(block) + 5.0), hash(floor(block) + 31.0)) - 0.5;
+          lean = skin.xy * 0.7 + seen * (0.12 * tilt + 0.7 * bevel(fract(block) * size, size, 0.05, wide));
+          matte = skin.w;
         } else if (surf == 2.0) {
           diffuseColor.rgb *= 0.75 + 0.5 * mix(0.5, noise(at * 1.3), clamp(1.4 - wide, 0.0, 1.0));
         } else if (surf == 5.0) {
@@ -121,6 +128,8 @@ function solidMaterial() {
           float glade = smoothstep(0.66, 0.76, noise(slope * vec2(0.012, 0.02) + 31.0)) * (1.0 - smoothstep(0.6, 0.85, up));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.22, 0.075) * (0.8 + 0.4 * stand), glade * 0.75);
         }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = matte;')
+      .replace('#include <normal_fragment_maps>', 'if (lean != vec2(0.0)) normal = leaning(normal, -vViewPosition, vSurf.xy, lean);')
       // Haze settles at the feet of the hills. The warm haze of the sky all over would make dunes of them.
       .replace('#include <fog_fragment>', `
         if (surf == 6.0) {
@@ -707,7 +716,7 @@ function water(sun, sky) {
  * returns what needs its own draw: stone, steel, trees and hills in one mesh, and the water.
  * `sun` points at the sun, in the axes of the scene; `sky` is the picture of the dome.
  */
-export function layRiver(ground, walls, sun, sky) {
+export function layRiver(ground, walls, sun, sky, grain) {
   const solid = new Solid()
   quays(solid, ground)
   bridges(solid, ground)
@@ -717,7 +726,7 @@ export function layRiver(ground, walls, sun, sky) {
   hills(solid)
   const surface = water(sun, sky)
   return {
-    solid: { geometry: solid.geometry(), material: solidMaterial() },
+    solid: { geometry: solid.geometry(), material: solidMaterial(grain) },
     water: surface,
     update(time) {
       surface.material.uniforms.time.value = time % 3600

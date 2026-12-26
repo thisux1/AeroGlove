@@ -117,26 +117,28 @@ vec3 glow = vec3(0.0);
   float far = max(w.x, w.y);
   vec3 wall = diffuseColor.rgb;
   // Close by and, six times as large, in broad patches. No two buildings start at the same spot.
-  float coat = kind > 0.5 && kind < 2.5 ? ${GRAIN.stone}.0 : kind > 3.5 && kind < 4.5 ? ${GRAIN.screed}.0 : ${GRAIN.plaster}.0;
+  float coat = (kind > 0.5 && kind < 2.5) || (kind > 5.5 && kind < 6.5) ? ${GRAIN.stone}.0 : kind > 3.5 && kind < 4.5 ? ${GRAIN.screed}.0 : ${GRAIN.plaster}.0;
   vec2 from = at + vec2(fract(seed * 0.377), fract(seed * 0.619)) * 24.0;
   vec4 skin = grain(from, coat), broad = grain(from / 6.1, coat);
   float stain = clamp(0.5 + 3.0 * (broad.z - 0.47), 0.0, 1.0);
   // Glass, lamps, awnings and rails have none of it.
-  float worn = kind < 2.5 ? 1.0 : kind > 4.5 && kind < 5.5 ? 0.7 : 0.0;
+  float worn = kind < 2.5 || (kind > 3.5 && kind < 4.5) ? 1.0 : kind > 4.5 && kind < 6.5 ? 0.7 : 0.0;
   if (kind > 3.5) {
     wall *= (0.88 + 0.22 * stain) * (1.0 + worn * 1.3 * (skin.z - 0.47));
     lean = skin.xy * worn * 0.7;
     if (kind < 4.5) {
-      wall *= 0.9 + 0.2 * mix(0.5, noise(at * 9.0), clamp(0.12 / far, 0.0, 1.0));
       // Bitumen in sheets, bare screed, a pale coat or the red one, by building.
       float type = fract(seed * 0.1373);
       wall *= type < 0.32 ? vec3(0.56, 0.56, 0.58) : type < 0.62 ? vec3(1.0) : type < 0.84 ? vec3(1.3, 1.3, 1.28) : vec3(1.02, 0.62, 0.5);
       if (type < 0.32) {
         float seen = clamp(1.6 - w.x / 0.2, 0.0, 1.0);
         wall *= 1.0 + seen * (0.24 * (hash(vec2(floor(at.x), seed)) - 0.5) - 0.3 * cover(fract(at.x), 0.0, 0.06, w.x));
+        // The sheets lap over each other.
+        lean = lean * 0.5 + vec2(0.5 * seen * cover(fract(at.x), 0.0, 0.06, w.x), 0.0);
       }
       // Where water stands after rain, and the rim that it leaves.
       float pool = noise(at * 0.27 + seed) + 0.12 * noise(at * 1.9);
+      matte = mix(skin.w, 0.62, smoothstep(0.6, 0.68, pool));
       wall *= 1.0 - 0.2 * smoothstep(0.6, 0.68, pool) - 0.12 * (smoothstep(0.56, 0.6, pool) - smoothstep(0.6, 0.66, pool));
     } else if (kind > 5.5 && kind < 6.5) {
       // Terracotta tiles: courses up the slope, each tile a half round.
@@ -146,6 +148,10 @@ vec3 glow = vec3(0.0);
       wall *= mix(1.0, course, seenRow);
       wall *= mix(1.0, 0.78 + 0.34 * sin(fract(across) * 3.14159), seenTile);
       wall *= mix(1.0, 0.82 + 0.36 * hash(vec2(floor(across), row) + seed), seenRow * seenTile);
+      // The relief goes before the colour does: thin edges that catch the sun would flicker.
+      lean = lean * 0.5 + vec2(0.45 * clamp(1.5 - w.x / 0.05, 0.0, 1.0) * cos(fract(across) * 3.14159),
+        0.3 * clamp(1.5 - w.y / 0.07, 0.0, 1.0) * cover(mod(at.y, 0.34), 0.0, 0.09, w.y));
+      matte = 0.8;
     } else if (kind > 6.5 && kind < 7.5) {
       float seen = clamp(2.0 - w.x / 0.05, 0.0, 1.0);
       float bars = mix(0.3, cover(mod(at.x, 0.16), 0.0, 0.045, w.x), seen);
