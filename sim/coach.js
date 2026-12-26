@@ -16,7 +16,10 @@ export class Coach {
     this.climb = 0 // the height button to press: 1, -1 or 0
   }
 
-  /** `way` names the controls in use: what one hand has learned, other controls have to teach again. */
+  /**
+   * `way` names the controls in use: what one hand has learned, other controls have to teach
+   * again. With the 'pad' forward is always the way of the take-off, so nobody has to turn.
+   */
   look(s, next, way) {
     const { at } = this.hoops[next], up = at[2] - s.pos[2]
     const knows = lesson => this.known.has(`${way}.${lesson}`)
@@ -28,7 +31,7 @@ export class Coach {
     const off = turnTo(-s.heading, Math.atan2(away[1], away[0]) * 180 / Math.PI)
     if (!knows('tilt')) this.lesson = 'tilt'
     else if (this.climb) this.lesson = this.climb > 0 ? 'climb' : 'descend'
-    else if (!knows('turn') && Math.abs(off) > OFF_COURSE && Math.hypot(...away) > NEAR) this.lesson = 'turn'
+    else if (way !== 'pad' && !knows('turn') && Math.abs(off) > OFF_COURSE && Math.hypot(...away) > NEAR) this.lesson = 'turn'
   }
 
   /** Hoop `i` was flown. Returns what is known by now if that is news, for the save. */

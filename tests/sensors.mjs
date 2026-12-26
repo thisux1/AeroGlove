@@ -9,14 +9,23 @@ const reading = Object.assign(new Event('devicemotion'), {
 const PROMPT = 400
 
 /**
- * `answer` is what requestPermission does; the sensor speaks from `from` milliseconds on. With
+ * `answer` is what requestPermission does; the sensor speaks from `from` milliseconds on, but
+ * never before it was allowed to. With
  * `shy`, the browser asks when the page starts to listen, and the full screen ends the question.
  * With `taps`, the first tap is too old for the full screen; each later one lands `on` something.
  */
 async function enter({ answer, from = Infinity, setting, agent = 'Android', brave, shy = false, again, taps }) {
   const page = new EventTarget(), log = [], classes = new Set()
-  let stale = Boolean(taps)
-  const kind = answer ? { requestPermission: () => { log.push('asked'); return answer() } } : {}
+  let stale = Boolean(taps), pending = 0
+  const settled = () => { pending-- }
+  const ask = () => {
+    log.push('asked')
+    pending++
+    const given = answer()
+    given.then(settled, settled)
+    return given
+  }
+  const kind = answer ? { requestPermission: ask } : {}
   const document = Object.assign(new EventTarget(), {
     body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } }, fullscreenEnabled: true, fullscreenElement: null, exitFullscreen() {},
     documentElement: { requestFullscreen: async () => { if (stale) throw new TypeError(); log.push('full screen'); document.fullscreenElement = {} } },
@@ -34,7 +43,7 @@ async function enter({ answer, from = Infinity, setting, agent = 'Android', brav
   const imu = new PhoneImu(), started = performance.now()
   const cockpit = new Cockpit({ imu, ready: () => { readied++; imu.settle(90) }, turned() {}, left() {} })
   const speaking = setInterval(() => {
-    if (performance.now() - started < from || (shy && !log.includes('heard') && document.fullscreenElement)) return
+    if (pending || performance.now() - started < from || (shy && !log.includes('heard') && document.fullscreenElement)) return
     if (cockpit.report.heard === 0) log.push('heard')
     page.dispatchEvent(reading)
   }, 16)

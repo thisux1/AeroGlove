@@ -56,6 +56,13 @@ export async function testCity(simulator) {
 export async function testCrash(simulator) {
   const mp = await simulator(), page = mp.pyimport('browser')
   page.place(JSON.stringify(flightPlan()))
+  page.start('espnow', 1)
+  page.frame(200, 0, 0, 0, false, false, false)
+  for (const [i, { at, heading }] of CITY_HOOPS.entries()) {
+    page.revive(...at, heading)
+    const s = JSON.parse(page.frame(250, 0, 0, 0, false, false, false)), off = Math.hypot(...at.map((v, k) => v - s.pos[k]))
+    check(s.state === 'flying' && off < 0.15, `put back at hoop ${i + 1}, it is ${s.state} ${off.toFixed(2)} m away`)
+  }
   const crash = () => mp.runPython('import browser\nbrowser._world.craft.crashed = True\nbrowser._world.craft.state = "idle"')
   const lap = flyLap(page, { hoops: CITY_HOOPS, limit: 170, streets: true, speed: 1.6, crash, crashAt: 5 })
   console.log(`  city lap with a crash ${lap.toFixed(1)} s`)

@@ -170,9 +170,12 @@ const hold = (id, name, instead) => holdButton($(id), on => { input[name] = on }
 /** The flight ended in a way that only new parts can fix. */
 const spent = s => s.crashed || (s.state === 'idle' && Boolean(s.drone?.empty))
 
+/** Without a link nobody could fly it, nor would it land by itself again. */
+const comesBack = s => s.crashed && Boolean(place.rescue) && s.link === 'ok'
+
 function restartIfSpent() {
   if (!state || !spent(state)) return false
-  if (state.crashed && place.rescue) rescue()
+  if (comesBack(state)) rescue()
   else restart()
   return true
 }
@@ -380,7 +383,7 @@ function advance(ticks, dt) {
     buzz(120)
   }
   if (state.state === 'idle' && !state.crashed && was?.state === 'landing') sound.thud(0)
-  if (state.crashed && place.rescue && state.t - crashedAt > place.rescue.after) rescue()
+  if (comesBack(state) && state.t - crashedAt > place.rescue.after) rescue()
   // What a vibration motor on the glove's ALERT_PIN would do.
   if (state.alert && !was?.alert) buzz(state.drone?.braking ? 40 : 100)
   if (state.drone?.low && was?.drone && !was.drone.low) sound.chime([-5, -12])
@@ -424,7 +427,7 @@ const HINTS = {
   tilt: { phone: 'tiltPhone', keys: 'tiltKeys', swipe: 'tiltSwipe', pad: 'flying' },
   climb: { phone: 'climb', keys: 'climbKeys', swipe: 'climb', pad: 'climb' },
   descend: { phone: 'descend', keys: 'descendKeys', swipe: 'descend', pad: 'descend' },
-  turn: { phone: 'turnPhone', keys: 'turnKeys', swipe: 'turnSwipe', pad: 'turnPad' },
+  turn: { phone: 'turnPhone', keys: 'turnKeys', swipe: 'turnSwipe' },
 }
 
 function message(s) {
@@ -434,7 +437,7 @@ function message(s) {
   }
   if (link && settling()) return 'settle'
   if (settling()) return !touch ? 'calibrating' : innerHeight > innerWidth ? 'settlePortrait' : 'settle'
-  if (s.crashed) return place.rescue ? 'crashedBack' : 'crashed'
+  if (s.crashed) return comesBack(s) ? 'crashedBack' : 'crashed'
   if (($('unplug').checked || sensorSilent) && s.state !== 'idle') return link && sensorSilent ? 'phoneLost' : 'imuLost'
   if (!s.ready) return cockpit.on ? 'calibratingPhone' : 'calibrating'
   if (s.link === 'hold') return 'holding'
@@ -479,7 +482,7 @@ function showStage(s) {
   $('up').classList.toggle('wanted', coach.climb > 0)
   $('down').classList.toggle('wanted', coach.climb < 0)
   document.body.classList.toggle('flying', flying)
-  const action = s.crashed ? (place.rescue ? 'resume' : 'again') : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'
+  const action = comesBack(s) ? 'resume' : s.crashed ? 'again' : spent(s) ? 'newBattery' : flying ? 'land' : 'takeOffButton'
   setText('actionLabel', t(action))
   $('pairing').hidden = what !== 'scan'
   if (link) tellPhone({ say: what, action, idle: s.state === 'idle', climb: coach.climb })

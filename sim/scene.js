@@ -150,6 +150,7 @@ export function createFlightView(canvas, place) {
   let heading = 0
   let lean = 0
   let nod = 0
+  const still = new THREE.Quaternion() // where the camera looks, before it shakes
   let shake = 0 // from 0 to 1, after a crash
   let clock = 0
   let velocity = [0, 0, 0]
@@ -255,6 +256,9 @@ export function createFlightView(canvas, place) {
         orbit.update()
       } else if (mode === 'aboard' || !s.crashed || camera.userData.snap) { // from behind, a fall is watched from where it began
         follow(dt, handRoll)
+        still.copy(camera.quaternion)
+      } else {
+        camera.quaternion.copy(still)
       }
       if (shake) {
         clock += dt
