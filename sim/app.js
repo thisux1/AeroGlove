@@ -421,6 +421,7 @@ function showStage(s) {
   if (link) tellPhone(what, action, s.state === 'idle')
   $('relevel').hidden = s.state !== 'idle'
   setText('relevel', t(cockpit.failed ? 'retry' : 'relevel'))
+  $('camera').hidden = cockpit.failed && s.state === 'idle' // a narrow phone has no room for both
 
   $('race').hidden = !flying
   setText('hoop', `${t('hoop')} ${course.next + 1}/${HOOPS.length}`)
