@@ -95,6 +95,7 @@ class Glove:
         self._since_send_ms = 0
         self._ticks = 0
         self._stepped_us = time.ticks_us()
+        self._round_ms = 0
         self.log = make_log()
 
     @property
@@ -108,9 +109,13 @@ class Glove:
         now = time.ticks_us()
         self._ticks += 1
         self._housekeeping()
+        gap_us = time.ticks_diff(now, self._stepped_us)
         if self.log:
-            self.log.update(self, time.ticks_diff(now, self._stepped_us) // 1000)
+            self.log.update(self, gap_us // 1000)
         self._stepped_us = now
+        # A sensor that hangs makes each round several times longer, and the emergency stop
+        # has to come after a second of the pilot's, not after a hundred rounds.
+        self._round_ms = min(gap_us / 1000, self.MAX_GAP_S * 1000)
 
         try:
             imu = self.sensor.read_imu()
@@ -158,7 +163,7 @@ class Glove:
         Without a known attitude the glove stays silent, so the drone's failsafe takes
         over. Landing and the emergency stop are the exception: they must always work.
         """
-        dt_ms = self._period_us / 1000
+        dt_ms = self._round_ms
         action = self.logic.update(self._button.update(_pressed(self._action)), False, False, dt_ms)
         if action != ACTION_NONE:
             self._send(Command(action=action), dt_ms)

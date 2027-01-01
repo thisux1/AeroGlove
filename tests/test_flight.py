@@ -218,6 +218,22 @@ class Failsafe(FlightCase):
                 world.run(1)
                 self.assertEqual(world.craft.calls.count("take_off"), 1)
 
+    def test_emergency_stop_takes_a_second_even_when_every_read_times_out(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = self.hovering(link)
+
+                def stuck(*_, clock=world.hw.clock):
+                    clock.advance(50000)  # what an ESP32 waits for a bus that hangs
+                    raise OSError(116)
+
+                world.hw.i2c._device = stuck
+                world.press(World.ACTION_PIN)
+                pressed = world.seconds
+                while world.craft.calls[-1] != "stop" and world.seconds < pressed + 10:
+                    world.tick()
+                self.assertLess(world.seconds - pressed, 1.4)
+
     def test_after_an_outage_the_glove_waits_for_a_steady_hand(self):
         world = self.hovering()
         world.hw.i2c.broken = True
