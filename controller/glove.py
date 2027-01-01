@@ -115,7 +115,8 @@ class Glove:
         self._stepped_us = now
         # A sensor that hangs makes each round several times longer, and the emergency stop
         # has to come after a second of the pilot's, not after a hundred rounds.
-        self._round_ms = min(gap_us / 1000, self.MAX_GAP_S * 1000)
+        # The clock wraps, so a gap of many minutes may look negative.
+        self._round_ms = gap_us / 1000 if 0 <= gap_us < self.MAX_GAP_S * 1000000 else self.MAX_GAP_S * 1000
 
         try:
             imu = self.sensor.read_imu()
@@ -149,7 +150,7 @@ class Glove:
             dt = self._period_us / 1000000
         self._last_us = now
 
-        self._send(self._read_command(ax, ay, az, gx, gy, gz, dt * 1000), dt * 1000)
+        self._send(self._read_command(ax, ay, az, gx, gy, gz, self._round_ms), dt * 1000)
 
     def _send(self, command, dt_ms):
         self.command = command

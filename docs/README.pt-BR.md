@@ -127,7 +127,7 @@ depois de 1 s ele pousa. Nunca decola de novo sozinho. Uma luva com o sensor que
 de transmitir de propósito, e acontece o mesmo; só o botão de ação continua funcionando, para
 pousar ou cortar os motores. Depois de um pouso desses a luva ainda acha que está voando: o
 primeiro toque só confirma o pouso, o segundo decola. O mesmo acontece depois de um toque para
-decolar com o drone ainda descendo, que ele ignora.
+decolar com o drone ainda descendo, que ele ignora: acima de 15 cm, por até 10 s.
 
 **O drone responde** cinco vezes por segundo com bateria, altura e estado. Abaixo de 3,3 V em
 voo ele avisa a luva; abaixo de 3,1 V por 2,5 s ele pousa, e só decola de novo depois da troca

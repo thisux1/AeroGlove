@@ -234,6 +234,28 @@ class Failsafe(FlightCase):
                     world.tick()
                 self.assertLess(world.seconds - pressed, 1.4)
 
+    def test_emergency_stop_takes_a_second_with_a_sensor_that_comes_and_goes(self):
+        for failures, wait_us in ((1, 0), (2, 0), (8, 0), (1, 50000), (2, 50000)):
+            with self.subTest(failures=failures, wait_us=wait_us):
+                world = self.hovering()
+                read, rounds = world.glove.sensor.read_imu, [0]
+
+                def flaky(read=read, rounds=rounds, clock=world.hw.clock, every=failures + 1, wait_us=wait_us):
+                    rounds[0] += 1
+                    if rounds[0] % every == 0:
+                        return read()
+                    if wait_us:
+                        clock.advance(wait_us)
+                    raise OSError(116)
+
+                world.glove.sensor.read_imu = flaky
+                world.press(World.ACTION_PIN)
+                pressed = world.seconds
+                while world.craft.calls[-1] != "stop" and world.seconds < pressed + 10:
+                    world.tick()
+                self.assertGreater(world.seconds - pressed, 0.95)
+                self.assertLess(world.seconds - pressed, 1.4)
+
     def test_after_an_outage_the_glove_waits_for_a_steady_hand(self):
         world = self.hovering()
         world.hw.i2c.broken = True

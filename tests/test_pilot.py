@@ -142,6 +142,19 @@ class Phone(unittest.TestCase):
         self.state = json.loads(pilot.frame(1, True, False, False, False))
         self.assertIsNone(self.state["drone"])
 
+    def test_the_buttons_work_after_a_pause_of_any_length(self):
+        for minutes in (1, 10, 15, 20):  # the board's clock wraps in between
+            with self.subTest(minutes=minutes):
+                self.setUp()
+                self.fly()
+                self.tap()
+                self.run_for(5)
+                pilot.skip(minutes * 60000)
+                self.live = False  # the sensor wakes up after the page
+                self.run_for(0.1)
+                self.tap(1.3)
+                self.assertEqual(self.drone.craft.calls[-1], "stop")
+
 
 if __name__ == "__main__":
     unittest.main()

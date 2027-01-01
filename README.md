@@ -127,7 +127,7 @@ after 1 s it lands. It never takes off again by itself. A glove with a broken se
 transmitting on purpose, so the same thing happens; only its action button keeps working, to
 land or cut the motors. After such a landing the glove still believes it is flying: the first
 tap only confirms the landing, the second takes off. The same happens after a tap to take off
-while the drone is still coming down, which the drone ignores.
+while the drone is still coming down, which the drone ignores: above 15 cm, for up to 10 s.
 
 **The drone answers** five times per second with its battery, height and state. Below 3.3 V in
 flight it warns the glove; below 3.1 V for 2.5 s it lands, and does not take off again until
