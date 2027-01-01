@@ -97,12 +97,16 @@ def hover(rows):
 def link(rows):
     first = next((i for i, r in enumerate(rows) if r["up"]), 0)
     last = max((i for i, r in enumerate(rows) if r["up"]), default=0)
-    gaps = runs(rows[first:last + 1], lambda r: not r["heard"])
+    end = last + 1
+    while end < len(rows) and not rows[end]["heard"]:  # the silence that made it land
+        end += 1
+    gaps = runs(rows[first:end], lambda r: not r["heard"])
     if not gaps:
         return "ok", "the drone answered all the way"
     worst = max(gaps, key=lasted)
     # The glove keeps an answer for a second and a half before it calls it old.
-    return "!!", f"{len(gaps)} silences, the longest of {lasted(worst) + 1.5:.1f} s at {clock(worst[0])}"
+    text = f"{len(gaps)} silences, the longest of {lasted(worst) + 1.5:.1f} s at {clock(worst[0])}"
+    return "!!", text + (", and the flight ended in silence" if end > last + 1 else "")
 
 
 def timing(rows):

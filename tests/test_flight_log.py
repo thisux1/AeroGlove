@@ -159,6 +159,21 @@ class Report(LogCase):
         self.assertEqual(lines["link"][0], "!!")
         self.assertRegex(lines["link"][1], "1 silences, the longest of 3.")
 
+    def test_a_silence_that_ends_the_flight_is_told(self):
+        for back in (False, True):
+            with self.subTest(back=back):
+                for name in self.files():
+                    os.remove(name)
+                world = self.hovering(LOG_SECONDS=120)
+                world.run(3)
+                world.cut_link()
+                world.run(12)
+                world.cut_link(not back)
+                world.run(20)
+                _, lines = self.report()
+                self.assertEqual(lines["link"][0], "!!")
+                self.assertIn("the flight ended in silence", lines["link"][1])
+
     def test_an_unsteady_height_is_told(self):
         world = self.hovering(LOG_SECONDS=120)
         read_states = world.craft.read_states
