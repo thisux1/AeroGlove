@@ -10,6 +10,7 @@ reads an IMU, works out how the hand is tilted and radios flight commands to a
 way; flick it upwards and the drone takes off or lands. Both ends run MicroPython.
 
 <p align="left">
+  <a href="https://github.com/thisux1/AeroGlove/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/thisux1/AeroGlove/ci.yml?branch=main&style=flat-square&label=tests&labelColor=030712" alt="Tests on the main branch" /></a>
   <img src="https://img.shields.io/badge/MicroPython-1.18_|_1.21+-black?style=flat-square&logo=micropython&logoColor=38BDF8&labelColor=030712" alt="MicroPython 1.18 for BLE, 1.21 or newer for ESP-NOW" />
   <img src="https://img.shields.io/badge/ESP32--S3-glove-black?style=flat-square&logo=espressif&logoColor=white&labelColor=030712" alt="ESP32-S3" />
   <img src="https://img.shields.io/badge/IMU-GY--91-black?style=flat-square&labelColor=030712" alt="GY-91 IMU" />
@@ -124,14 +125,16 @@ control. If the flick gets in your way, set `FLICK_ENABLED = False`.
 **If the glove goes quiet:** after 0.2 s the sticks go to neutral and the drone hovers;
 after 1 s it lands. It never takes off again by itself. A glove with a broken sensor stops
 transmitting on purpose, so the same thing happens; only its action button keeps working, to
-land or cut the motors. After such a landing the glove still
-believes it is flying: the first tap only confirms the landing, the second takes off.
+land or cut the motors. After such a landing the glove still believes it is flying: the first
+tap only confirms the landing, the second takes off. The same happens after a tap to take off
+while the drone is still coming down, which the drone ignores.
 
 **The drone answers** five times per second with its battery, height and state. Below 3.3 V in
 flight it warns the glove; below 3.1 V for 2.5 s it lands, and does not take off again until
-the battery is changed. Give the glove an LED, a buzzer or a vibration motor on `ALERT_PIN` and
-you will feel it: two short pulses for a low battery, fast ones when it is landing because of
-it, a purr while the obstacle brake is working.
+the battery is changed. On the ground, 3.3 V is already too little to take off. Give the glove
+an LED, a buzzer or a vibration motor on `ALERT_PIN` and you will feel it: two short pulses for
+a low battery, fast ones when it is landing because of it, a purr while the obstacle brake is
+working.
 
 ---
 
@@ -376,6 +379,8 @@ drone/          receiver firmware, runs on the pyDrone
 shared/         protocol.py, goes to both boards
 sim/            simulator
   serve.py            opens it to a phone over HTTPS
+  start.js · app.js · controls.js · panel.js · text.js      the page, its controls and its words
+  firmware.js · files.js · browser.py       runs the .py files in the page
   phone.js · cockpit.js     phone as the glove, immersive mode
   glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
@@ -389,6 +394,7 @@ sim/            simulator
   trees.js · props.js · dressing.js      what stands in it
   traffic.js · traffic-view.js · people.js · birds.js · shade.js      what moves in it, and its shadows
   fakehw.py · quad.py · room.py · world.py      fake hardware, quadcopter, walls
+  fly.py                    one flight in the terminal
 pair/ · functions/     introduce the phone to the screen, on Cloudflare
 tests/          CPython, MicroPython and browser tests
 docs/           first flight checklist, Portuguese README

@@ -10,6 +10,7 @@ lê uma IMU, calcula a inclinação da mão e envia comandos de voo por rádio p
 lado; dê um tranco para cima e ele decola ou pousa. As duas pontas rodam MicroPython.
 
 <p align="left">
+  <a href="https://github.com/thisux1/AeroGlove/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/thisux1/AeroGlove/ci.yml?branch=main&style=flat-square&label=testes&labelColor=030712" alt="Testes na branch main" /></a>
   <img src="https://img.shields.io/badge/MicroPython-1.18_|_1.21+-black?style=flat-square&logo=micropython&logoColor=38BDF8&labelColor=030712" alt="MicroPython 1.18 para BLE, 1.21 ou mais novo para ESP-NOW" />
   <img src="https://img.shields.io/badge/ESP32--S3-luva-black?style=flat-square&logo=espressif&logoColor=white&labelColor=030712" alt="ESP32-S3" />
   <img src="https://img.shields.io/badge/IMU-GY--91-black?style=flat-square&labelColor=030712" alt="IMU GY-91" />
@@ -124,14 +125,15 @@ Se o tranco atrapalhar, use `FLICK_ENABLED = False`.
 **Se a luva ficar muda:** depois de 0,2 s os comandos vão para o neutro e o drone paira;
 depois de 1 s ele pousa. Nunca decola de novo sozinho. Uma luva com o sensor quebrado para
 de transmitir de propósito, e acontece o mesmo; só o botão de ação continua funcionando, para
-pousar ou cortar os motores. Depois de um pouso desses a luva ainda acha
-que está voando: o primeiro toque só confirma o pouso, o segundo decola.
+pousar ou cortar os motores. Depois de um pouso desses a luva ainda acha que está voando: o
+primeiro toque só confirma o pouso, o segundo decola. O mesmo acontece depois de um toque para
+decolar com o drone ainda descendo, que ele ignora.
 
 **O drone responde** cinco vezes por segundo com bateria, altura e estado. Abaixo de 3,3 V em
 voo ele avisa a luva; abaixo de 3,1 V por 2,5 s ele pousa, e só decola de novo depois da troca
-da bateria. Com um LED, um buzzer ou um motor de vibração em `ALERT_PIN` você sente na mão:
-dois pulsos curtos para bateria fraca, pulsos rápidos quando ele está pousando por causa dela,
-um ronronar enquanto o freio de obstáculo age.
+da bateria. No chão, 3,3 V já é pouco para decolar. Com um LED, um buzzer ou um motor de
+vibração em `ALERT_PIN` você sente na mão: dois pulsos curtos para bateria fraca, pulsos rápidos
+quando ele está pousando por causa dela, um ronronar enquanto o freio de obstáculo age.
 
 ---
 
@@ -376,6 +378,8 @@ drone/          firmware do receptor, roda no pyDrone
 shared/         protocol.py, vai nas duas placas
 sim/            simulador
   serve.py            abre para um celular por HTTPS
+  start.js · app.js · controls.js · panel.js · text.js      a página, os controles e os textos
+  firmware.js · files.js · browser.py       roda os .py dentro da página
   phone.js · cockpit.js     celular como luva, modo imersivo
   glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
@@ -389,6 +393,7 @@ sim/            simulador
   trees.js · props.js · dressing.js      o que fica nela
   traffic.js · traffic-view.js · people.js · birds.js · shade.js      o que anda nela, e as sombras
   fakehw.py · quad.py · room.py · world.py      hardware falso, quadricóptero, paredes
+  fly.py                    um voo no terminal
 pair/ · functions/     apresentam o celular à tela, no Cloudflare
 tests/          testes em CPython, MicroPython e navegador
 docs/           roteiro do primeiro voo, este README
