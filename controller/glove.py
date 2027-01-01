@@ -150,7 +150,8 @@ class Glove:
             dt = self._period_us / 1000000
         self._last_us = now
 
-        self._send(self._read_command(ax, ay, az, gx, gy, gz, self._round_ms), dt * 1000)
+        # What is due counts from the last good reading, or from the last round if that hung.
+        self._send(self._read_command(ax, ay, az, gx, gy, gz, dt * 1000), max(dt * 1000, self._round_ms))
 
     def _send(self, command, dt_ms):
         self.command = command
@@ -181,7 +182,7 @@ class Glove:
             vertical = ax * ux + ay * uy + az * uz - self.fuser.rest_g
             flick = self.flick.update(vertical, level, dt_ms)
         pressed = self._button.update(_pressed(self._action))
-        action = self.logic.update(pressed, flick, level, dt_ms)
+        action = self.logic.update(pressed, flick, level, self._round_ms)  # it also counts the failed rounds
 
         # Rate about the true vertical, so tilting the hand does not leak into yaw. A rate
         # also returns to zero by itself; the integrated yaw angle would drift forever.

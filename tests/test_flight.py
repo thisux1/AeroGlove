@@ -1,6 +1,7 @@
 import unittest
 
 import context  # noqa: F401
+from protocol import ACTION_LAND
 from world import World
 
 LINKS = ("espnow", "ble")
@@ -234,27 +235,61 @@ class Failsafe(FlightCase):
                     world.tick()
                 self.assertLess(world.seconds - pressed, 1.4)
 
+    def make_flaky(self, world, failures, wait_us, phase=0):
+        """Only one in `failures` + 1 readings works; the others take `wait_us` to fail."""
+        read, rounds = world.glove.sensor.read_imu, [phase]
+
+        def flaky():
+            rounds[0] += 1
+            if rounds[0] % (failures + 1) == 0:
+                return read()
+            if wait_us:
+                world.hw.clock.advance(wait_us)
+            raise OSError(116)
+
+        world.glove.sensor.read_imu = flaky
+
     def test_emergency_stop_takes_a_second_with_a_sensor_that_comes_and_goes(self):
         for failures, wait_us in ((1, 0), (2, 0), (8, 0), (1, 50000), (2, 50000)):
             with self.subTest(failures=failures, wait_us=wait_us):
                 world = self.hovering()
-                read, rounds = world.glove.sensor.read_imu, [0]
-
-                def flaky(read=read, rounds=rounds, clock=world.hw.clock, every=failures + 1, wait_us=wait_us):
-                    rounds[0] += 1
-                    if rounds[0] % every == 0:
-                        return read()
-                    if wait_us:
-                        clock.advance(wait_us)
-                    raise OSError(116)
-
-                world.glove.sensor.read_imu = flaky
+                self.make_flaky(world, failures, wait_us)
                 world.press(World.ACTION_PIN)
                 pressed = world.seconds
                 while world.craft.calls[-1] != "stop" and world.seconds < pressed + 10:
                     world.tick()
                 self.assertGreater(world.seconds - pressed, 0.95)
                 self.assertLess(world.seconds - pressed, 1.4)
+
+    def test_a_landing_is_repeated_even_by_a_sensor_that_comes_and_goes(self):
+        for failures, wait_us in ((1, 0), (8, 0), (1, 50000), (2, 50000)):
+            for phase in range(5):
+                with self.subTest(failures=failures, wait_us=wait_us, phase=phase):
+                    world = self.hovering("ble")
+                    self.make_flaky(world, failures, wait_us, phase)
+                    world.run(0.1 * phase)
+                    send, landings = world.glove.link.send, []
+
+                    def lose_the_first(cmd, temp_c, send=send, landings=landings):
+                        if cmd.action == ACTION_LAND:
+                            landings.append(cmd)
+                            if len(landings) == 1:
+                                return
+                        send(cmd, temp_c)
+
+                    world.glove.link.send = lose_the_first
+                    world.tap(World.ACTION_PIN)
+                    world.run(0.5)
+                    self.assertEqual(world.craft.calls[-1], "landing")
+
+    def test_one_good_reading_in_three_is_enough_to_keep_the_link(self):
+        for failures, wait_us in ((1, 0), (2, 0), (1, 50000), (2, 50000)):
+            with self.subTest(failures=failures, wait_us=wait_us):
+                world = self.hovering("ble")
+                self.make_flaky(world, failures, wait_us)
+                for _ in range(200):
+                    world.tick()
+                    self.assertEqual(world.receiver.link, "ok")
 
     def test_after_an_outage_the_glove_waits_for_a_steady_hand(self):
         world = self.hovering()
