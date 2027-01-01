@@ -129,7 +129,24 @@ class Peer {
   }
 }
 
+/** functions/pair lets in the site and the copies of it on a network at home, and nobody else. */
+async function testDoor() {
+  const { onRequestGet } = await import('../functions/pair/[code].js')
+  const knock = (origin, code = 'a'.repeat(16), as = 'phone') => onRequestGet({
+    request: { url: `https://aeroglove.pages.dev/pair/${code}?as=${as}`, headers: new Headers({ origin, upgrade: 'websocket' }) },
+    env: { ROOMS: { getByName: () => ({ fetch: () => ({ status: 101 }) }) } },
+    params: { code },
+  }).status
+  const home = ['https://aeroglove.pages.dev', 'http://localhost:8000', 'https://192.168.0.7:8443', 'https://10.0.0.7:8443',
+    'https://172.16.0.7:8443', 'https://172.20.10.2:8443', 'https://172.31.0.7:8443']
+  const away = ['https://example.com', 'https://172.15.0.7', 'https://172.32.0.7', 'https://172.20.10.2.example.com', 'null']
+  check(home.every(origin => knock(origin) === 101), 'the door opens to the site and to copies at home')
+  check(away.every(origin => knock(origin) === 403), 'and to no other page')
+  check(knock(home[0], 'short') === 404 && knock(home[0], undefined, 'other') === 404, 'nor to a code that is not one')
+}
+
 export async function testLink() {
+  await testDoor()
   Object.assign(globalThis, { window: globalThis, location: new URL('http://localhost:8000/sim/'), WebSocket: Socket, RTCPeerConnection: Peer })
   await openRoom()
   const { isCode, Link, newCode, phoneAddress } = await import('../sim/link.js')

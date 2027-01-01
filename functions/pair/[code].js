@@ -1,7 +1,7 @@
 // The door to the pairing rooms of pair/worker.js.
 const CODE = /^[a-z2-7]{16}$/
 // Besides the site itself, copies of it that run on somebody's own computer.
-const LOCAL = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10(\.\d+){3})$/
+const LOCAL = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|10(\.\d+){3})$/
 
 function allowed(origin, host) {
   try {
