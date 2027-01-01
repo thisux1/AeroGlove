@@ -86,6 +86,22 @@ class Flight(FlightCase):
         self.assertEqual(world.craft.calls[-1], "stop")
         self.assertEqual(world.craft.state, "idle")
 
+    def test_a_second_tap_does_not_take_off_out_of_a_landing(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                world = self.hovering(link)
+                world.tap(World.ACTION_PIN)
+                world.run(0.3)
+                self.assertGreater(world.craft.pos[2], 0.3)
+                world.tap(World.ACTION_PIN)
+                world.run(5)
+                self.assertEqual((world.craft.calls, world.craft.state), (["take_off", "landing"], "idle"))
+                world.tap(World.ACTION_PIN)  # the glove believed it had taken off: this only confirms
+                world.run(1)
+                world.tap(World.ACTION_PIN)
+                world.run(3)
+                self.assertEqual(world.craft.state, "flying")
+
 
 class Failsafe(FlightCase):
     def test_link_loss_hovers_then_lands(self):

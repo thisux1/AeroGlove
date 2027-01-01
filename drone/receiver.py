@@ -20,6 +20,7 @@ LINK_LOST = "lost"
 
 WATCH_MS = 50
 LANDING_MS = 10000  # nobody tells when the motors stop; this is enough from 3 m up
+LANDED_CM = 15
 REPORT_MS = 200
 
 
@@ -139,6 +140,10 @@ class Receiver:
         if new_action and cmd.action == ACTION_TAKEOFF and not self.airborne:
             if self.battery.empty:
                 print("not taking off: battery at", self.states[7] / 100, "V")
+                return
+            # Nor what a take-off does to it: a second tap by an impatient pilot would climb away.
+            if self._flew_ms is not None and self.states[8] > LANDED_CM:
+                print("not taking off: still landing, at", self.states[8], "cm")
                 return
             self.airborne = True
             self.craft.take_off(distance=cfg.TAKEOFF_CM)
