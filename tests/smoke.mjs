@@ -1,6 +1,6 @@
 // Opens the simulator in a real browser and plays the first minute: take off, a hoop, a crash,
-// back in the air, and a visit that remembers it. It needs Chrome (or its path in CHROME) and
-// no packages. Everything after the name is optional:
+// back in the air, a visit that remembers it, and one without the libraries. It needs Chrome
+// (or its path in CHROME) and no packages. Everything after the name is optional:
 //
 //   node tests/smoke.mjs https://aeroglove.pages.dev --use-angle=vulkan --gl=vulkan
 //
@@ -118,6 +118,11 @@ try {
   await takeOff()
   await until('and remembers what the pilot knows', `/Hold Climb/.test(${text('message')})`)
   if (complaints.length) throw new Error(`smoke: the page complains: ${complaints.join('\n')}`)
+  await Promise.all([send('Network.enable'), send('Network.setCacheDisabled', { cacheDisabled: true }), send('Network.setBlockedURLs', { urls: ['*cdn.jsdelivr.net*'] })])
+  for (const page of ['', 'pilot']) {
+    await send('Page.navigate', { url: `${address}/sim/${page && `${page}.html`}` })
+    await until(`without the libraries the ${page || 'simulator'} page says so`, `location.pathname.includes('/sim/${page}') && /could not start.*connection/.test(${text('message')})`)
+  }
 } finally {
   const gone = new Promise(resolve => chrome.once('exit', resolve))
   chrome.kill()
