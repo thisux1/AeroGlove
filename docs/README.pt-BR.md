@@ -385,7 +385,7 @@ sim/            simulador
   phone.js · cockpit.js     celular como luva, modo imersivo
   glove.* · remote.js · link.js     celular como luva de outra tela
   pilot.* · bluetooth.js    página que pilota um drone real
-  scene.js · chase.js · governor.js     câmeras, e quão nítida é a imagem
+  scene.js · chase.js · sight.js · governor.js     câmeras, e quão nítida é a imagem
   model.js · sparks.js · sound.js       drone e luva, o que se ouve
   course.js · coach.js · save.js                   aros e voltas, dicas, recorde
   attic.js · solids.js · interior.js · air.js      o sótão e a luz dele

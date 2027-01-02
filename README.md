@@ -385,7 +385,7 @@ sim/            simulator
   phone.js · cockpit.js     phone as the glove, immersive mode
   glove.* · remote.js · link.js     phone as the glove of another screen
   pilot.* · bluetooth.js    page that flies a real drone
-  scene.js · chase.js · governor.js     cameras, and how sharp the picture is
+  scene.js · chase.js · sight.js · governor.js     cameras, and how sharp the picture is
   model.js · sparks.js · sound.js       drone and glove, what is heard
   course.js · coach.js · save.js                   hoops and laps, hints, best lap
   attic.js · solids.js · interior.js · air.js      the attic and its light

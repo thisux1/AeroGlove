@@ -21,7 +21,7 @@ const LAP_MS = 6000
 const NEWS_MS = 200
 const PHONE_MS = 4000 // it gives a sign of life every second
 const GONE_MS = 1500 // on the ground, this long without the paired phone ends its turn
-const PATIENCE_MS = 5000 // a tap on Take off waits this long for the glove to be ready
+const PATIENCE_S = 4 // a tap on Take off waits this long for the glove to be ready
 const TAP_S = 0.1
 const LEVEL = 20 // degrees: the firmware does not take off from a hand that leans more
 const RELAY_MS = 3000 // a direct way takes less than a second, or never comes
@@ -50,7 +50,7 @@ let crashedAt = null
 let scoredAt = -Infinity
 let finished = null // the lap that has just ended: { lap, gap, best, at }
 let sensorSilent = false
-let earlyAt = null // when Take off was tapped too soon
+let early = 0 // seconds that a tap on Take off, made too soon, still waits
 let tapping = 0 // seconds left of that tap, once the glove is ready for it
 let turnedInFlight = false
 let link = null // to a phone that is the glove of this screen
@@ -71,7 +71,7 @@ const cockpit = new Cockpit({
   left: () => {
     unpair()
     turnedInFlight = false
-    earlyAt = null
+    early = 0
     flight?.setMode('free')
     sound.enable(soundOn)
     if (sim) restart()
@@ -187,16 +187,17 @@ function takeOver() {
     return true
   }
   if (state?.ready && !settling()) return false
-  earlyAt = performance.now()
+  early = PATIENCE_S
   return true
 }
 
 /** Is the tap that came too soon being made now? */
 function lateTap(dt) {
-  if (earlyAt !== null && state?.ready) {
-    if (performance.now() - earlyAt < PATIENCE_MS) tapping = TAP_S
-    earlyAt = null
+  if (early && state?.ready) {
+    tapping = TAP_S
+    early = 0
   }
+  early = Math.max(0, early - dt) // in flight time, which a slow page stretches
   const on = tapping > 0
   tapping = Math.max(0, tapping - dt)
   return on
@@ -228,7 +229,7 @@ function setupButtons() {
     location.replace(url)
   })
   $('relevel').addEventListener('click', () => {
-    earlyAt = null
+    early = 0
     if (cockpit.failed) cockpit.start()
     else level()
   })
