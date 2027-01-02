@@ -106,7 +106,7 @@ def _quat(roll, pitch, yaw):
 class World:
     UP_PIN, DOWN_PIN, ACTION_PIN = 1, 2, 3
 
-    def __init__(self, link="espnow", seed=1, flight_mode=0, brake=False, **glove_settings):
+    def __init__(self, link="espnow", seed=1, flight_mode=1, brake=False, **glove_settings):
         self.rng = Rng(seed)
         self.hand = Hand(self.rng)
         self.hw = fakehw.Hardware(self.rng, quad.DRONE)

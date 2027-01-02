@@ -48,7 +48,11 @@ between 50 cm and 1.10 m, believe your eyes.
 
 - [ ] Forward, back, right, left, a little of each, and back to level. It goes where the hand
       points, seen from behind the drone.
-- [ ] Wrist clockwise: the nose turns clockwise.
+- [ ] Wrist clockwise: the nose turns clockwise. From now on, forward is the new way of the nose.
+- [ ] Forward and a little to the right at once: a curve to the right. Then to the left. So far
+      this has only flown in the simulator, so start with little tilt and plenty of room. If it
+      turns too much or the wrong way, set `LEAN_TURN = 0` in `drone/drone_config.py` and flash
+      the drone again.
 - [ ] Up and down buttons.
 
 Too nervous? Raise `TILT_FULL_SCALE_DEG` to 45 or 60.

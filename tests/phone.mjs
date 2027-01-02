@@ -1,5 +1,4 @@
 // A physical phone, held in the usual ways, flying the real firmware through sim/phone.js.
-import { leanTurn } from '../sim/controls.js'
 import { Course } from '../sim/course.js'
 import { PhoneImu } from '../sim/phone.js'
 import { Pilot } from './pilot.mjs'
@@ -137,7 +136,7 @@ export function leanIntoCurves(page) {
       imu.onMotion(motion, phone.t * 1000)
       if (!imu.ready) continue
       if (!state) page.start('espnow', 1)
-      const hand = imu.read(1 / 50, state?.state === 'flying' ? leanTurn(...state.estimate) : 0)
+      const hand = imu.read(1 / 50)
       page.motion(...hand.imu)
       state = JSON.parse(page.frame(2, hand.roll, hand.pitch, hand.yaw, false, false, false))
     }

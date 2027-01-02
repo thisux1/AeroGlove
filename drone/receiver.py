@@ -135,7 +135,7 @@ class Receiver:
             self.craft.stop()
             return
         # Nobody documents what climbing does to a landing in progress, so it is not allowed.
-        self._control(cmd.rol, cmd.pit, cmd.yaw, cmd.thr if self.airborne else 0)
+        self._control(cmd.rol, cmd.pit, self._curve(cmd), cmd.thr if self.airborne else 0)
         if new_action and cmd.action == ACTION_TAKEOFF and not self.airborne:
             if self.battery.empty:
                 print("not taking off: battery at", self.states[7] / 100, "V")
@@ -144,6 +144,13 @@ class Receiver:
             self.craft.take_off(distance=cfg.TAKEOFF_CM)
         elif new_action and cmd.action == ACTION_LAND:
             self._land()
+
+    def _curve(self, cmd):
+        """The yaw stick, with the turn that leaning into a curve asks for."""
+        if cfg.FLIGHT_MODE != 1 or not self.airborne or cmd.pit <= 0:
+            return cmd.yaw
+        share = min(1, cmd.pit / cfg.LEAN_TURN_FROM)
+        return max(-100, min(100, cmd.yaw + round(cfg.LEAN_TURN * share * cmd.rol)))
 
     def _land(self):
         self.airborne = False

@@ -1,6 +1,6 @@
 import { Coach } from './coach.js'
 import { Cockpit, screenAngle, sensorNote } from './cockpit.js'
-import { clamp, holdButton, leanTurn, Swipe, WRIST_SPEED } from './controls.js'
+import { clamp, holdButton, Swipe, WRIST_SPEED } from './controls.js'
 import { Course } from './course.js'
 import { loadFirmware } from './firmware.js'
 import { isCode, Link, newCode, phoneAddress } from './link.js'
@@ -354,10 +354,9 @@ function readHand(dt) {
   const on = (...codes) => codes.some(c => keys.has(c)) ? 1 : 0
   const right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')
   const forward = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
-  let turn = swipe.turn(dt) + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
+  const turn = swipe.turn(dt) + WRIST_SPEED * ((input.left || on('KeyQ') ? 1 : 0) - (input.right || on('KeyE') ? 1 : 0))
 
   if (sensing()) {
-    if (state?.state === 'flying') turn += leanTurn(...state.estimate)
     const hand = imu.read(dt, turn)
     if (imu.hasGyro) sim.motion(...hand.imu)
     return [hand.roll, hand.pitch, hand.yaw]

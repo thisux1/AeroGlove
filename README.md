@@ -95,7 +95,8 @@ and directions, not for predicting how a real pyDrone handles.
 | Hand | Drone |
 | :--- | :--- |
 | Tilt forward, back, left, right | Moves that way. Full speed at 30° |
-| Turn the wrist | Turns while the wrist is turning |
+| Tilt forward and sideways at once | Flies a curve, nose first, as on a bicycle |
+| Turn the wrist | Turns on the spot while the wrist is turning |
 | Quick flick up, hand level | Takes off, or lands if flying |
 | Action button, tap | Takes off, or lands if flying |
 | Action button, hold 1 s | **Cuts the motors at once** |
@@ -103,6 +104,11 @@ and directions, not for predicting how a real pyDrone handles.
 
 The buttons are optional, but without them there is no emergency stop and no height
 control. If the flick gets in your way, set `FLICK_ENABLED = False`.
+
+"Forward" is where the nose points. The curve is made on the drone, so it works the same from
+the glove and from the phone. `LEAN_TURN` in `drone/drone_config.py` says how tight it is, and 0
+leaves turning to the wrist. With `FLIGHT_MODE = 0` "forward" stays where the nose pointed at
+take-off, and there are no curves.
 
 ---
 
@@ -175,9 +181,9 @@ pyDrone's expansion header:
 | VIN, GND | 3V3, GND |
 | SDA / SCL | GPIO 1 / GPIO 6 |
 
-Then set `OBSTACLE_BRAKE = True` and `FLIGHT_MODE = 1` in `drone/drone_config.py`. It limits
-the forward stick by the distance and by how fast it shrinks, and leans back only to stop. In
-the simulator it stops about 70 cm from the wall.
+Then set `OBSTACLE_BRAKE = True` in `drone/drone_config.py`, and leave `FLIGHT_MODE = 1`. It
+limits the forward stick by the distance and by how fast it shrinks, and leans back only to
+stop. In the simulator it stops about 70 cm from the wall.
 
 A leaning drone sees the floor before the wall, more so when it flies low, so the brake also
 holds back the speed to what it can stop within sight. For that it trusts the drone's height,
@@ -367,7 +373,7 @@ exact file list that `flash.py` copies.
   espnow_tx.py · ble_nus_client.py         radios
   imu_monitor.py · accel_calibrate.py      bench tools, run from the computer
 drone/          receiver firmware, runs on the pyDrone
-  drone_config.py     link, failsafe times, take-off height
+  drone_config.py     link, failsafe times, take-off height, curves
   receiver.py         command checks and failsafe
   battery.py          when to warn and when to land
   brake.py · vl53l1x.py     obstacle brake and its sensor

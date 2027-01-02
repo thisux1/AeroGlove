@@ -95,7 +95,8 @@ direções, não para prever como um pyDrone real se comporta.
 | Mão | Drone |
 | :--- | :--- |
 | Inclinar para frente, trás, esquerda, direita | Vai para aquele lado. Velocidade máxima a 30° |
-| Girar o punho | Gira enquanto o punho está girando |
+| Inclinar para frente e para o lado ao mesmo tempo | Faz a curva com o nariz junto, como uma bicicleta |
+| Girar o punho | Gira no lugar enquanto o punho está girando |
 | Tranco rápido para cima, mão nivelada | Decola, ou pousa se estiver voando |
 | Botão de ação, toque | Decola, ou pousa se estiver voando |
 | Botão de ação, segurar 1 s | **Corta os motores na hora** |
@@ -103,6 +104,11 @@ direções, não para prever como um pyDrone real se comporta.
 
 Os botões são opcionais, mas sem eles não há parada de emergência nem controle de altura.
 Se o tranco atrapalhar, use `FLICK_ENABLED = False`.
+
+"Para frente" é para onde o nariz aponta. A curva é feita no drone, então funciona igual com a
+luva e com o celular. `LEAN_TURN`, em `drone/drone_config.py`, diz o quanto ela fecha, e 0 deixa
+o giro só com o punho. Com `FLIGHT_MODE = 0`, "para frente" continua sendo para onde o nariz
+apontava na decolagem, e não há curvas.
 
 ---
 
@@ -175,9 +181,9 @@ conector de expansão do pyDrone:
 | VIN, GND | 3V3, GND |
 | SDA / SCL | GPIO 1 / GPIO 6 |
 
-Depois use `OBSTACLE_BRAKE = True` e `FLIGHT_MODE = 1` em `drone/drone_config.py`. Ele limita o
-comando para frente pela distância e pela rapidez com que ela diminui, e só inclina para trás
-para parar. No simulador ele para a uns 70 cm da parede.
+Depois use `OBSTACLE_BRAKE = True` em `drone/drone_config.py`, e deixe `FLIGHT_MODE = 1`. Ele
+limita o comando para frente pela distância e pela rapidez com que ela diminui, e só inclina
+para trás para parar. No simulador ele para a uns 70 cm da parede.
 
 Um drone inclinado vê o chão antes da parede, ainda mais voando baixo, então o freio também
 segura a velocidade ao que consegue parar dentro do que enxerga. Para isso ele confia na altura
@@ -367,7 +373,7 @@ usam a lista exata de arquivos que o `flash.py` copia.
   espnow_tx.py · ble_nus_client.py         rádios
   imu_monitor.py · accel_calibrate.py      ferramentas de bancada, rodam do computador
 drone/          firmware do receptor, roda no pyDrone
-  drone_config.py     rádio, tempos do failsafe, altura de decolagem
+  drone_config.py     rádio, tempos do failsafe, altura de decolagem, curvas
   receiver.py         validação dos comandos e failsafe
   battery.py          quando avisar e quando pousar
   brake.py · vl53l1x.py     freio de obstáculo e o sensor dele

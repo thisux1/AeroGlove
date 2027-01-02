@@ -50,7 +50,12 @@ e 1,10 m, acredite nos seus olhos.
 
 - [ ] Frente, trás, direita, esquerda, um pouco de cada, voltando ao nível. Ele vai para onde a
       mão aponta, visto de trás do drone.
-- [ ] Punho no sentido horário: o nariz gira no sentido horário.
+- [ ] Punho no sentido horário: o nariz gira no sentido horário. Dali em diante, para frente é
+      para onde o nariz aponta.
+- [ ] Para frente e um pouco para a direita ao mesmo tempo: curva para a direita. Depois para a
+      esquerda. Até aqui isso só voou no simulador, então comece com pouca inclinação e bastante
+      espaço. Se virar demais ou para o lado errado, use `LEAN_TURN = 0` em
+      `drone/drone_config.py` e grave o drone de novo.
 - [ ] Botões de subir e descer.
 
 Nervoso demais? Suba `TILT_FULL_SCALE_DEG` para 45 ou 60.

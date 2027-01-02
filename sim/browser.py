@@ -22,7 +22,7 @@ def place(plan):
     _climb = p["climb"]
 
 
-def start(link, flight_mode=0, brake=False):
+def start(link, flight_mode=1, brake=False):
     global _world
     settings = {"CLIMB_PERCENT": _climb} if _climb else {}
     _world = World(link, flight_mode=flight_mode, brake=brake, ALERT_PIN=ALERT_PIN, **settings)

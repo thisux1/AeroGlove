@@ -51,16 +51,6 @@ export function dragSideways(area, moved) {
   })
 }
 
-const LEAN_TURN = 2.6 // degrees per second of turn for each degree of lean
-
-/**
- * Leaning into a curve turns the drone too, as on a bicycle, so that nobody has to spin around.
- * Only while also going forward: otherwise it slides sideways, as the real one does.
- */
-export function leanTurn(roll, pitch) {
-  return -LEAN_TURN * clamp(roll, 25) * clamp(Math.max(0, pitch) / 10, 1)
-}
-
 /** A swipe is paid out as a wrist turn the firmware can follow, not as a jump. */
 export class Swipe {
   constructor() {

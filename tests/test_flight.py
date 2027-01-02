@@ -34,6 +34,53 @@ class Flight(FlightCase):
         world.run(1.5)
         self.assertGreater(world.heading, 15)
 
+    def turned(self, world, roll, pitch, seconds=1.5):
+        before = world.heading
+        world.hand.roll, world.hand.pitch = roll, pitch
+        world.run(seconds)
+        return (world.heading - before + 180) % 360 - 180
+
+    def test_leaning_forward_and_sideways_makes_a_curve(self):
+        for link in LINKS:
+            with self.subTest(link=link):
+                self.assertGreater(self.turned(self.hovering(link), 18, 15), 35)
+                self.assertLess(self.turned(self.hovering(link), -18, 15), -35)
+
+    def test_sideways_alone_or_backwards_is_not_a_curve(self):
+        for pitch in (0, -15):
+            with self.subTest(pitch=pitch):
+                self.assertLess(abs(self.turned(self.hovering(), 18, pitch)), 6)
+
+    def test_a_curve_can_be_turned_off(self):
+        world = self.hovering()
+        world.fw.drone_config.LEAN_TURN = 0
+        self.assertLess(abs(self.turned(world, 18, 15)), 6)
+
+    def test_no_curve_when_forward_is_the_way_of_the_take_off(self):
+        world = self.hovering(flight_mode=0)
+        self.assertLess(abs(self.turned(world, 18, 15)), 6)
+        self.assertGreater(world.craft.pos[0], 0.4)
+        self.assertLess(world.craft.pos[1], -0.4)
+
+    def test_wrist_and_curve_together_stay_within_what_the_drone_takes(self):
+        world = self.hovering()
+        world.hand.yaw = -300
+        self.turned(world, 30, 30, 0.5)
+        self.assertEqual(world.receiver.sticks[2], 100)
+
+    def test_no_curve_before_the_take_off_nor_after_the_glove_is_lost(self):
+        world = World()
+        world.run(2)
+        self.turned(world, 15, 15)
+        self.assertGreater(world.receiver.sticks[0], 25)
+        self.assertEqual(world.receiver.sticks[2], 0)
+        world = self.hovering()
+        self.turned(world, 18, 15)
+        self.assertGreater(world.receiver.sticks[2], 20)
+        world.cut_link()
+        world.run(0.4)
+        self.assertEqual(world.receiver.sticks, (0, 0, 0, 0))
+
     def test_buttons_change_height(self):
         world = self.hovering()
         world.press(World.UP_PIN)

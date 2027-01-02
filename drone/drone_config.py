@@ -10,7 +10,12 @@ GLOVE_MAC = None
 
 # pyDrone flight modes. 0: "forward" is where the nose pointed at take-off.
 # 1: "forward" is where the nose points now.
-FLIGHT_MODE = 0
+FLIGHT_MODE = 1
+# Leaning forward and sideways at once makes a curve, as on a bicycle: percent of yaw for each
+# percent of sideways stick. Sideways alone still slides. 0 leaves turning to the wrist. Only in
+# flight mode 1: in the other one the nose would turn and the flight would not.
+LEAN_TURN = 0.8
+LEAN_TURN_FROM = 22  # percent of forward stick from which the curve is complete
 TAKEOFF_CM = 80
 
 # Volts in flight. 01Studio calls anything below 3.1 V a low battery.
