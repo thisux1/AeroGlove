@@ -15,7 +15,9 @@ FLIGHT_MODE = 1
 # percent of sideways stick. Sideways alone still slides. 0 leaves turning to the wrist. Only in
 # flight mode 1: in the other one the nose would turn and the flight would not.
 LEAN_TURN = 0.8
-LEAN_TURN_FROM = 22  # percent of forward stick from which the curve is complete
+# Percent of forward stick where the curve begins and where it is complete. No hand slides
+# sideways without leaning a few degrees forward too.
+LEAN_TURN_FROM, LEAN_TURN_FULL = 8, 22
 TAKEOFF_CM = 80
 
 # Volts in flight. 01Studio calls anything below 3.1 V a low battery.

@@ -392,7 +392,10 @@ function readHand(dt) {
   return [right ? right * KEY_TILT : input.roll, forward ? forward * KEY_TILT : input.pitch, input.yaw]
 }
 
-function advance(ticks, dt) {
+function advance(ticks) {
+  // Flight time, not picture time: on a fast screen some pictures pass without a tick, and the
+  // glove would take a rotation that was spread over the picture for longer than that.
+  const dt = ticks * TICK
   const silent = sensing() && imu.silent(performance.now())
   if (silent !== sensorSilent) {
     sensorSilent = silent
@@ -567,7 +570,7 @@ async function main() {
       const ticks = Math.floor(owed / TICK)
       owed -= ticks * TICK
       if (ticks > 0) {
-        advance(ticks, dt)
+        advance(ticks)
         panel.record(state)
         if (turnedInFlight && state.state === 'idle' && !state.crashed) level()
       }

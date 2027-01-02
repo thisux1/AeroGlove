@@ -99,7 +99,7 @@ export class PhoneImu {
   }
 
   /**
-   * The reading for the next `dt` seconds: accel in g, gyro in rad/s. `turn` adds a wrist
+   * The reading for the next `dt` seconds of flight: accel in g, gyro in rad/s. `turn` adds a wrist
    * rotation in degrees per second, to the left, for pilots who cannot spin around.
    */
   read(dt, turn = 0) {

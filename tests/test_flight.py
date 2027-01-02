@@ -47,9 +47,9 @@ class Flight(FlightCase):
                 self.assertLess(self.turned(self.hovering(link), -18, 15), -35)
 
     def test_sideways_alone_or_backwards_is_not_a_curve(self):
-        for pitch in (0, -15):
+        for pitch in (0, 4, -15):
             with self.subTest(pitch=pitch):
-                self.assertLess(abs(self.turned(self.hovering(), 18, pitch)), 6)
+                self.assertLess(abs(self.turned(self.hovering(), 18, pitch)), 3)
 
     def test_a_curve_can_be_turned_off(self):
         world = self.hovering()

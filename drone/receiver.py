@@ -147,9 +147,9 @@ class Receiver:
 
     def _curve(self, cmd):
         """The yaw stick, with the turn that leaning into a curve asks for."""
-        if cfg.FLIGHT_MODE != 1 or not self.airborne or cmd.pit <= 0:
+        if cfg.FLIGHT_MODE != 1 or not self.airborne or cmd.pit <= cfg.LEAN_TURN_FROM:
             return cmd.yaw
-        share = min(1, cmd.pit / cfg.LEAN_TURN_FROM)
+        share = min(1, (cmd.pit - cfg.LEAN_TURN_FROM) / (cfg.LEAN_TURN_FULL - cfg.LEAN_TURN_FROM))
         return max(-100, min(100, cmd.yaw + round(cfg.LEAN_TURN * share * cmd.rol)))
 
     def _land(self):

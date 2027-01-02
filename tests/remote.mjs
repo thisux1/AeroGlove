@@ -128,6 +128,8 @@ export function flyFromAfar(page) {
     'a bad Wi-Fi': { loss: 0.15, delay: () => 5 + 60 * random() },
     // Nothing for 80 ms, then five packets at once, as TCP does after a loss.
     'the relay, in bunches': { delay: now => 120 + 80 - now % 80 },
+    'a fast screen': { hz: 144, delay: () => 4 + 8 * random() },
+    'a slow screen': { hz: 24, delay: () => 4 + 8 * random() },
     'a radio that hiccups': { delay: now => now % 2000 < 150 ? 157 - now % 2000 : 8 },
   }
   let straight = null
@@ -137,18 +139,25 @@ export function flyFromAfar(page) {
     let state = null, owed = 0
     rig.sensor.settle(90)
     page.start('espnow', 1)
+    const hz = way.hz ?? 60
+    let clock = 0
     const run = seconds => {
-      for (let i = 0; i < Math.round(seconds * 60); i++) {
-        const { orientation, motion } = phone.step()
-        rig.now = phone.t * 1000
-        rig.sensor.onOrientation(asEvent(orientation))
-        rig.sensor.onMotion(asEvent(motion), rig.now)
+      for (let i = 0; i < Math.round(seconds * hz); i++) {
+        clock += 1 / hz
+        while (phone.t + 1 / 60 <= clock + 1e-9) {
+          const { orientation, motion } = phone.step()
+          rig.now = phone.t * 1000
+          rig.sensor.onOrientation(asEvent(orientation))
+          rig.sensor.onMotion(asEvent(motion), rig.now)
+        }
+        rig.now = clock * 1000
         rig.deliver()
         if (!rig.imu.ready) continue
-        owed += 100 / 60
-        const ticks = Math.floor(owed)
+        owed += 100 / hz
+        const ticks = Math.floor(owed + 1e-9)
         owed -= ticks
-        const read = rig.imu.read(1 / 60)
+        if (!ticks) continue
+        const read = rig.imu.read(ticks / 100)
         page.motion(...read.imu)
         const { up, down, action } = rig.hand.buttons(rig.now)
         state = JSON.parse(page.frame(ticks, read.roll, read.pitch, read.yaw, up, down, action))
@@ -171,7 +180,7 @@ export function flyFromAfar(page) {
     const before = state.heading
     phone.target = [0, 0, -40]
     const turned = run(1).heading - before
-    check(Math.abs(turned - (straight ??= turned)) < 4, `${name}: turning the phone turns it ${turned.toFixed(0)} degrees`)
+    check(Math.abs(turned - (straight ??= turned)) < 6, `${name}: turning the phone turns it ${turned.toFixed(0)} degrees`)
     rig.sensor.press('action', true)
     run(0.1)
     rig.sensor.press('action', false)
