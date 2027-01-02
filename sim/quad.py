@@ -143,7 +143,11 @@ class DRONE:
         pitch_u = 0.03 * (_clamp(9 * (want[1] - pitch), MAX_TILT_RATE) - q)
         if yaw_stick:
             turn_rate = -yaw_stick / 100 * MAX_YAW_RATE
-            self._target_yaw = yaw
+            self._target_yaw = None
+        elif self._target_yaw is None:  # let go: it stops first, or it would swing back
+            turn_rate = 0.0
+            if abs(r) < 0.1:
+                self._target_yaw = yaw
         else:
             off = self._target_yaw - yaw
             turn_rate = 4 * atan2(sin(off), cos(off))
@@ -157,7 +161,11 @@ class DRONE:
                 return (0.0, 0.0, 0.0, 0.0)
         elif thr:
             climb = room.here.climb(self.pos, thr / 100 * CLIMB_RATE)
-            self._target_z = max(room.here.ground(self.pos) + 0.15, min(room.here.ceiling, z))
+            self._target_z = None
+        elif self._target_z is None:
+            climb = 0.0
+            if abs(vz) < 0.05:
+                self._target_z = max(room.here.ground(self.pos) + 0.15, min(room.here.ceiling, z))
         else:
             climb = _clamp(2.0 * (self._target_z - z), 0.6)
         lift = HOVER * (1 + 0.6 * (climb - vz)) / max(0.6, cos(roll) * cos(pitch))

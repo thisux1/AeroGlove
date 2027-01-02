@@ -81,6 +81,25 @@ class Flight(FlightCase):
         world.run(0.4)
         self.assertEqual(world.receiver.sticks, (0, 0, 0, 0))
 
+    def test_it_stays_where_the_pilot_lets_go(self):
+        world = self.hovering()
+        for _ in range(100):
+            world.hand.yaw -= 0.9
+            world.run(0.01)
+        world.run(0.5)
+        turned = world.heading
+        world.run(1)
+        self.assertGreater(turned, 40)
+        self.assertAlmostEqual(world.heading, turned, delta=1.5)
+        for pin in (World.UP_PIN, World.DOWN_PIN):
+            world.press(pin)
+            world.run(0.8)
+            world.press(pin, False)
+            world.run(0.4)
+            height = world.craft.pos[2]
+            world.run(1)
+            self.assertAlmostEqual(world.craft.pos[2], height, delta=0.015)
+
     def test_buttons_change_height(self):
         world = self.hovering()
         world.press(World.UP_PIN)
