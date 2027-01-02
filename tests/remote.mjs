@@ -107,6 +107,19 @@ export function testButtons() {
   check(log.grips === 2 && log.swiped === 42 && hand.screenAngle === 0, 'a phone that reloaded the page is heard again')
 }
 
+/** The glove starts again from gravity after a silence, so a rotation from before it would count twice. */
+export function testSilence() {
+  for (const [quiet, wanted] of [[200, 30], [400, 0]]) {
+    const imu = new PhoneImu(), level = { accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 }, rotationRate: { alpha: 0, beta: 0, gamma: 0 } }
+    imu.settle(0)
+    for (let now = 0; now <= 600; now += 20) imu.onMotion({ ...level, spun: [0, 0, 0] }, now)
+    while (imu._fresh.length) imu.read(0.02)
+    imu.onMotion({ ...level, spun: [0, 30, 0] }, 600 + quiet)
+    const turned = Math.hypot(...imu.read(0.02).imu.slice(3)) * 0.02 * 180 / Math.PI
+    check(Math.abs(turned - wanted) < 0.1, `after ${quiet} ms without news it takes ${turned.toFixed(0)} of 30 degrees`)
+  }
+}
+
 export function flyFromAfar(page) {
   let seed = 7
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -115,7 +128,9 @@ export function flyFromAfar(page) {
     'a bad Wi-Fi': { loss: 0.15, delay: () => 5 + 60 * random() },
     // Nothing for 80 ms, then five packets at once, as TCP does after a loss.
     'the relay, in bunches': { delay: now => 120 + 80 - now % 80 },
+    'a radio that hiccups': { delay: now => now % 2000 < 150 ? 157 - now % 2000 : 8 },
   }
+  let straight = null
   for (const [name, way] of Object.entries(ways)) {
     const rig = pair({ random, ...way })
     const phone = new Phone({ screenAngle: 90, elevation: 60 })
@@ -147,10 +162,16 @@ export function flyFromAfar(page) {
       phone.target = target
       const { sent } = run(1.2)
       const want = [Math.sign(target[0]), Math.sign(target[1])]
+      const off = Math.hypot(...state.estimate.map((v, i) => v - target[i]))
+      check(off < 0.6, `${name}: ${what} is off by ${off.toFixed(1)} degrees`)
       check(want.every((v, i) => v ? Math.sign(sent[i]) === v && Math.abs(sent[i]) > 25 : sent[i] === 0), `${name}: ${what} ${sent}`)
       phone.target = [0, 0, 0]
-      run(1.2)
+      run(0.9 + 0.4 * random())
     }
+    const before = state.heading
+    phone.target = [0, 0, -40]
+    const turned = run(1).heading - before
+    check(Math.abs(turned - (straight ??= turned)) < 4, `${name}: turning the phone turns it ${turned.toFixed(0)} degrees`)
     rig.sensor.press('action', true)
     run(0.1)
     rig.sensor.press('action', false)

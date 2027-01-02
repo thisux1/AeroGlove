@@ -14,7 +14,7 @@ import './course.mjs'
 import { testGovernor } from './governor.mjs'
 import { testLink } from './link.mjs'
 import { flyLap, flyWithPhone, leanIntoCurves } from './phone.mjs'
-import { flyFromAfar, testButtons } from './remote.mjs'
+import { flyFromAfar, testButtons, testSilence } from './remote.mjs'
 import { testSensors } from './sensors.mjs'
 import { testTraffic } from './traffic.mjs'
 
@@ -139,11 +139,17 @@ const parts = {
   bridge: webBridge,
   phone: phoneAsGlove,
   lap,
-  lean: async () => console.log('  heading after a curve each way:', leanIntoCurves((await simulator()).pyimport('browser')).map(Math.round).join(' ')),
+  lean: async () => {
+    const page = (await simulator()).pyimport('browser')
+    for (const options of [{}, { wheel: true }, { wheel: true, elevation: 65 }]) {
+      console.log('  heading after a curve each way:', leanIntoCurves(page, options).map(Math.round).join(' '), JSON.stringify(options))
+    }
+  },
   pilot: pilotPage,
   bluetooth: testBluetooth,
   remote: async () => {
     testButtons()
+    testSilence()
     flyFromAfar((await simulator()).pyimport('browser'))
   },
   link: testLink,

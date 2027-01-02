@@ -23,6 +23,7 @@ export class RemoteSensor {
     this._swiped = 0
     this._up = null
     this._lastAt = null
+    this._spun = [0, 0, 0] // degrees, so that lost packets lose no rotation
   }
 
   /** The way the phone is held now is the level hand. */
@@ -50,8 +51,10 @@ export class RemoteSensor {
   // The fields of a sensor event are getters: JSON would write the event as {}.
   onMotion({ accelerationIncludingGravity: a, rotationRate: r }, now) {
     if (!a || !finite(a.x, a.y, a.z)) return
+    const dt = this.silent(now) ? 0 : (now - this._lastAt) / 1000
     this._lastAt = now
     this.hasGyro = Boolean(r) && finite(r.alpha, r.beta, r.gamma)
+    if (this.hasGyro) this._spun = [r.alpha, r.beta, r.gamma].map((v, i) => this._spun[i] + v * dt)
     this._tell(short([a.x, a.y, a.z, ...this.hasGyro ? [r.alpha, r.beta, r.gamma] : []]))
   }
 
@@ -67,6 +70,7 @@ export class RemoteSensor {
       edges: this._edges,
       swiped: Math.round(this._swiped),
       up: this._up,
+      spun: short(this._spun),
       motion,
     })
   }
@@ -110,7 +114,9 @@ export class RemoteHand {
     if (packet.up) this._imu.onOrientation({ beta: packet.up[0], gamma: packet.up[1] })
     if (!packet.motion) return
     const [x, y, z, alpha, beta, gamma] = packet.motion
-    this._imu.onMotion({ accelerationIncludingGravity: { x, y, z }, rotationRate: { alpha, beta, gamma } }, now)
+    // A phone that still shows an older page does not tell how far it has turned.
+    const spun = same && packet.spun && was.spun && alpha !== undefined ? packet.spun.map((v, i) => v - was.spun[i]) : null
+    this._imu.onMotion({ accelerationIncludingGravity: { x, y, z }, rotationRate: { alpha, beta, gamma }, spun }, now)
   }
 
   /** The buttons held right now. A silent phone holds none: a dropout must not cut the motors. */

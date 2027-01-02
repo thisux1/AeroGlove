@@ -7,6 +7,12 @@ const RAD = Math.PI / 180
 const G = 9.80665
 const mul = (a, b) => a.map(row => b[0].map((_, j) => row.reduce((s, v, k) => s + v * b[k][j], 0)))
 const transpose = m => m[0].map((_, j) => m.map(row => row[j]))
+const around = ([x, y, z], angle) => {
+  const c = Math.cos(angle * RAD), s = Math.sin(angle * RAD), t = 1 - c
+  return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y],
+    [t * x * y + s * z, t * y * y + c, t * y * z - s * x],
+    [t * x * z - s * y, t * y * z + s * x, t * z * z + c]]
+}
 const apply = (m, v) => m.map(row => row.reduce((s, x, k) => s + x * v[k], 0))
 
 function rotation(roll, pitch, yaw) {
@@ -26,8 +32,10 @@ function grip(screenAngle, elevation) {
 }
 
 export class Phone {
-  constructor({ screenAngle = 0, elevation = 45, ios = false, gyro = true, tremor = 1 }) {
+  /** With `wheel` a roll is a turn around the middle of the screen, as of a steering wheel. */
+  constructor({ screenAngle = 0, elevation = 45, ios = false, gyro = true, tremor = 1, wheel = false }) {
     Object.assign(this, { grip: grip(screenAngle, elevation), ios, gyro, tremor })
+    this.axle = wheel ? [Math.sin(elevation * RAD), 0, -Math.cos(elevation * RAD)] : null // into the screen
     this.angles = [0, 0, 0]
     this.target = [0, 0, 0]
     this.t = 0
@@ -37,7 +45,8 @@ export class Phone {
   pose(t) {
     // Physiological tremor: around 9 Hz, a few degrees per second.
     const shake = [0, 2, 4].map(phase => this.tremor * 0.045 * Math.sin(2 * Math.PI * 9 * t + phase))
-    return mul(rotation(...this.angles.map((a, i) => a + shake[i])), this.grip)
+    const [roll, pitch, yaw] = this.angles.map((a, i) => a + shake[i])
+    return mul(this.axle ? mul(rotation(0, pitch, yaw), around(this.axle, roll)) : rotation(roll, pitch, yaw), this.grip)
   }
 
   /** Move for one 60 Hz period and return the two events a browser would fire. */
@@ -124,9 +133,12 @@ export function flyWithPhone(page, options) {
   expect('swipe to the right', 0.4, [0, 0, 1], -80)
 }
 
-/** In the simulator, forward and sideways together is a curve; sideways alone still is not. */
-export function leanIntoCurves(page) {
-  const phone = new Phone({ screenAngle: 90, elevation: 50 }), imu = new PhoneImu()
+/**
+ * Forward and sideways together is a curve; sideways alone is not. Neither is undone by levelling
+ * the phone again, also when it is held like a steering wheel.
+ */
+export function leanIntoCurves(page, options) {
+  const phone = new Phone({ screenAngle: 90, elevation: 50, ...options }), imu = new PhoneImu()
   imu.settle(90)
   let state = null
   const run = seconds => {
@@ -151,10 +163,18 @@ export function leanIntoCurves(page) {
     return (run(seconds).heading - before + 540) % 360 - 180
   }
   check(state.state === 'flying' && Math.abs(turned([0, 0, 0], 2)) < 2, 'turns with a level hand')
-  check(Math.abs(turned([18, 0, 0], 1.5)) < 6, 'turns when it should slide sideways')
+  const swung = turned([18, 0, 0], 0.5)
+  check(Math.abs(swung) < 3, `the nose swings ${swung} when it should slide sideways`)
   turned([0, 0, 0], 1)
-  const right = turned([18, 15, 0], 1.5), left = turned([-18, 15, 0], 3)
-  check(Math.abs(right) > 35 && Math.sign(left) === -Math.sign(right), `a curve to the right turned ${right}, to the left ${left}`)
+  const wrist = turned([0, 0, -60], 1)
+  check(wrist > 20, `a turn of the whole phone only turned ${wrist}`)
+  turned([0, 0, -60], 0.5)
+  const against = turned([24, 0, -35], 1)
+  check(phone.axle || against < -7, `turning left while leaning right turned ${against}`)
+  turned([0, 0, -60], 1)
+  const right = turned([18, 15, -60], 1.5), back = turned([0, 0, -60], 1), left = turned([-18, 15, -60], 3)
+  check(back > -1, `levelling after the curve turned ${back}`)
+  check(right > 25 && Math.sign(left) === -Math.sign(right), `a curve to the right turned ${right}, to the left ${left}`)
   return [right, left]
 }
 
