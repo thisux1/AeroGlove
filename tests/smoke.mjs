@@ -78,8 +78,10 @@ async function until(what, expression, seconds = software ? 90 : 25) {
   console.log(`  ok   ${what}, ${((performance.now() - started) / 1000).toFixed(1)} s`)
 }
 
-async function takeOff() {
-  await until('the page is ready to fly', `/Take off/.test(${text('message')})`)
+/** Too `early`, the glove is still being calibrated, and the tap has to wait for it. */
+async function takeOff(early = false) {
+  if (early) await until('the glove is being calibrated', `/^Calibrating/.test(${text('message')})`)
+  else await until('the page is ready to fly', `/Take off/.test(${text('message')})`)
   await key('keyDown', 'Space')
   // Long enough for the firmware, and for a page that draws a frame per second.
   await send('Runtime.evaluate', { awaitPromise: true, expression: `(async () => {
@@ -115,7 +117,7 @@ try {
   if (!await read(`/Restart/.test(${text('actionLabel')})`)) throw new Error('smoke: back in the air without a link')
   await send('Page.reload')
   await until('the page loads again', `document.readyState === 'complete' && !/Climb/.test(${text('message')})`)
-  await takeOff()
+  await takeOff(true)
   await until('and remembers what the pilot knows', `/Hold Climb/.test(${text('message')})`)
   if (complaints.length) throw new Error(`smoke: the page complains: ${complaints.join('\n')}`)
 } finally {

@@ -21,6 +21,9 @@ const LAP_MS = 6000
 const NEWS_MS = 200
 const PHONE_MS = 4000 // it gives a sign of life every second
 const GONE_MS = 1500 // on the ground, this long without the paired phone ends its turn
+const PATIENCE_MS = 5000 // a tap on Take off waits this long for the glove to be ready
+const TAP_S = 0.1
+const LEVEL = 20 // degrees: the firmware does not take off from a hand that leans more
 const RELAY_MS = 3000 // a direct way takes less than a second, or never comes
 
 const touch = matchMedia('(pointer: coarse)').matches
@@ -47,6 +50,8 @@ let crashedAt = null
 let scoredAt = -Infinity
 let finished = null // the lap that has just ended: { lap, gap, best, at }
 let sensorSilent = false
+let earlyAt = null // when Take off was tapped too soon
+let tapping = 0 // seconds left of that tap, once the glove is ready for it
 let turnedInFlight = false
 let link = null // to a phone that is the glove of this screen
 let relayedSince = null
@@ -66,12 +71,13 @@ const cockpit = new Cockpit({
   left: () => {
     unpair()
     turnedInFlight = false
+    earlyAt = null
     flight?.setMode('free')
     sound.enable(soundOn)
     if (sim) restart()
   },
 })
-const remote = new RemoteHand({ imu, gripped: turned, swiped: pixels => swipe.drag(pixels), instead: restartIfSpent })
+const remote = new RemoteHand({ imu, gripped: turned, swiped: pixels => swipe.drag(pixels), instead: takeOver })
 /** Is a phone in the pilot's hand, this one or a paired one? */
 const sensing = () => link ? remote.known : cockpit.sensor === 'live'
 // Until the phone has been held still, there is nothing to feed the glove with.
@@ -173,15 +179,31 @@ const spent = s => s.crashed || (s.state === 'idle' && Boolean(s.drone?.empty))
 /** Without a link nobody could fly it, nor would it land by itself again. */
 const comesBack = s => s.crashed && Boolean(place.rescue) && s.link === 'ok'
 
-function restartIfSpent() {
-  if (!state || !spent(state)) return false
-  if (comesBack(state)) rescue()
-  else restart()
+/** Does what the pilot means by a press that the glove would not understand. */
+function takeOver() {
+  if (state && spent(state)) {
+    if (comesBack(state)) rescue()
+    else restart()
+    return true
+  }
+  if (state?.ready && !settling()) return false
+  earlyAt = performance.now()
   return true
 }
 
+/** Is the tap that came too soon being made now? */
+function lateTap(dt) {
+  if (earlyAt !== null && state?.ready) {
+    if (performance.now() - earlyAt < PATIENCE_MS) tapping = TAP_S
+    earlyAt = null
+  }
+  const on = tapping > 0
+  tapping = Math.max(0, tapping - dt)
+  return on
+}
+
 function setupButtons() {
-  hold('action', 'action', restartIfSpent)
+  hold('action', 'action', takeOver)
   for (const name of ['up', 'down', 'left', 'right']) hold(name, name)
   $('flick').addEventListener('click', () => sim?.flick())
   $('restart').addEventListener('click', () => sim && restart())
@@ -205,7 +227,11 @@ function setupButtons() {
     url.searchParams.set('place', elsewhere)
     location.replace(url)
   })
-  $('relevel').addEventListener('click', () => cockpit.failed ? cockpit.start() : level())
+  $('relevel').addEventListener('click', () => {
+    earlyAt = null
+    if (cockpit.failed) cockpit.start()
+    else level()
+  })
   $('leave').addEventListener('click', () => cockpit.leave())
   $('immerse').addEventListener('click', immerse)
   $('pair').addEventListener('click', pair)
@@ -333,7 +359,7 @@ function setupKeys() {
     if (e.repeat) return
     if (e.code === 'KeyG') sim?.flick()
     if (e.code === 'KeyC' && cockpit.on) switchCamera()
-    if (e.code === 'Space' && restartIfSpent()) return
+    if (e.code === 'Space' && takeOver()) return
     keys.add(e.code)
   })
   addEventListener('keyup', e => {
@@ -375,7 +401,7 @@ function advance(ticks, dt) {
   const far = link ? remote.buttons(performance.now()) : {}
   state = sim.frame(ticks, ...readHand(dt),
     input.up || far.up || keys.has('KeyR'), input.down || far.down || keys.has('KeyF'),
-    input.action || far.action || keys.has('Space'))
+    input.action || far.action || keys.has('Space') || lateTap(dt))
   if (state.crashed && !was?.crashed) {
     crashedAt = state.t
     sound.thud(1)
@@ -448,7 +474,7 @@ function message(s) {
   if (s.state === 'flying' && s.drone?.low) return 'batteryLow'
   if (s.state === 'flying') return coach.lesson ? HINTS[coach.lesson][controls()] : sensing() ? 'flyingLean' : 'flying'
   if (s.gloveFlying) return 'outOfSync'
-  if (sensing()) return 'takeOffPhone'
+  if (sensing()) return s.estimate.some(angle => Math.abs(angle) > LEVEL) ? 'levelFirst' : 'takeOffPhone'
   if (cockpit.on) return touch ? 'takeOffTap' : 'takeOffKeys'
   return 'takeOff'
 }
