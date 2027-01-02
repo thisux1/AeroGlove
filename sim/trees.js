@@ -2,6 +2,7 @@
 // alpha-tested cards of leaves that are lit as one soft volume. Metres of the city, y up.
 import * as THREE from 'three'
 import { randomFrom } from './plan.js'
+import { opensUp } from './sight.js'
 
 // Cells of the atlas in pixels: x, y, wide, high. Bark and plain stay below FOLIAGE_END.
 const SIZE = 1024
@@ -691,6 +692,7 @@ export function foliageMaterial(time) {
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   })
   material.onBeforeCompile = shader => {
+    opensUp(shader)
     shader.uniforms.time = time
     shader.vertexShader = `uniform float time;\nvarying float vLeaf;\n${shader.vertexShader}`
       // Trunk and crown bend by height alone, so nothing comes apart; only leaves flutter.

@@ -10,6 +10,7 @@ import { bakeGrain } from './grain.js'
 import { flightPlan, layCity, SCALE, Volumes } from './plan.js'
 import { Crowd, loadProps, propMaterial } from './props.js'
 import { layRiver } from './river.js'
+import { lookFor } from './sight.js'
 import { hangSky, hazeInsteadOfFog, SUN } from './sky.js'
 import { groundMaterial, layStreets, skyMap } from './streets.js'
 import { createTrafficView } from './traffic-view.js'
@@ -88,6 +89,7 @@ export const city = {
         gardens.update(time.value)
         const { x, y, z } = camera.position
         for (const crowd of crowds) crowd.look(-z / SCALE, -x / SCALE, y / SCALE)
+        lookFor(drone, camera)
         life.update(dt, camera)
         pigeons.update(dt, [-drone.z / SCALE, -drone.x / SCALE, drone.y / SCALE], power > 0)
       },

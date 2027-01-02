@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { Chase, ease } from './chase.js'
+import { Chase, ease, middleOf, Roam } from './chase.js'
 import { HOOP_RADIUS } from './course.js'
 import { createGovernor } from './governor.js'
 import { buildDrone, buildHand } from './model.js'
@@ -136,7 +136,8 @@ export function createFlightView(canvas, place) {
   })
 
   const camera = new THREE.PerspectiveCamera(46, 1, 0.02, place.far)
-  const orbit = new OrbitControls(camera, canvas)
+  const seat = camera.clone() // where the pilot wants the camera, whatever is in the way
+  const orbit = new OrbitControls(seat, canvas)
   orbit.enablePan = false
   orbit.enableDamping = true
   orbit.minDistance = 0.5
@@ -147,6 +148,7 @@ export function createFlightView(canvas, place) {
   const step = new THREE.Vector3()
   const drift = new THREE.Quaternion()
   const chase = new Chase(camera, place, fromScene)
+  const roam = new Roam(camera, place, fromScene)
   let mode = null
   const still = new THREE.Quaternion() // where the camera looks, before it shakes
   let shake = 0 // from 0 to 1, after a crash
@@ -156,16 +158,17 @@ export function createFlightView(canvas, place) {
   let hitAt = [0, 0, 0]
   let rush = 0 // from 0 to 1, how fast it feels
 
+  const middle = () => goal.copy(drone.position).setY(middleOf(drone.position.y))
+
   function setMode(next) {
     mode = next
     orbit.enabled = mode === 'free'
     if (mode === 'free') {
-      camera.up.set(0, 1, 0)
-      orbit.target.copy(drone.position).setY(drone.position.y * 0.6 + 0.3)
-      camera.position.copy(orbit.target).add(step.set(...place.orbit.from))
+      orbit.target.copy(middle())
+      seat.position.copy(orbit.target).add(step.set(...place.orbit.from))
       orbit.update()
     }
-    chase.snap = true
+    chase.snap = roam.snap = true
   }
 
   /** What a flight does to the place, told from one instant to the next. */
@@ -221,16 +224,18 @@ export function createFlightView(canvas, place) {
       if (glow.parent !== rings[next]) rings[next].add(glow, beacon)
 
       if (mode === 'free') {
-        goal.copy(drone.position).setY(height * 0.6 + 0.3)
-        step.subVectors(goal, orbit.target).multiplyScalar(ease(3, dt))
+        step.subVectors(middle(), orbit.target).multiplyScalar(roam.snap ? 1 : ease(3, dt))
         orbit.target.add(step)
-        camera.position.add(step)
+        seat.position.add(step)
         orbit.update()
-      } else if (mode === 'aboard' || !s.crashed || chase.snap) { // from behind, a fall is watched from where it began
+        roam.update(dt, drone, seat.position, orbit.target)
+      } else if (mode === 'aboard' || !s.crashed || chase.snap) {
         chase.update(dt, drone, { aboard: mode === 'aboard', lean: calm.matches ? 0 : handRoll, next: rings[next].position })
         still.copy(camera.quaternion)
       } else {
         camera.quaternion.copy(still)
+        chase.fall(dt, drone)
+        still.copy(camera.quaternion)
       }
       if (shake) {
         clock += dt
@@ -256,7 +261,7 @@ export function createFlightView(canvas, place) {
     },
     /** The drone is somewhere else all of a sudden, and the camera with it. */
     jump() {
-      if (mode !== 'free') chase.snap = true
+      chase.snap = roam.snap = true
     },
     /** A hoop was flown through. */
     bump(i) {

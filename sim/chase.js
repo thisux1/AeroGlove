@@ -6,10 +6,18 @@ const BACK = 0.72 // metres behind the drone, with room for it
 const SLOPE = 0.32, STEEP = 1.3 // rad: how far over the drone it stands, with room and without
 const TIGHT = 0.5 // share of the way back from which on it has to rise
 const BELOW = 0.15 // rad: the drone is that far under the middle of the picture
+const LOWEST = 0.25 // rad: never farther than that
 const ASIDE = 16 * RAD // the most it looks aside for a hoop: ahead has to stay up
 const NEAR = 0.12 // share of the way back that is always left
+const CLOSE = 0.26 // metres: nearer than this the drone fills the picture
 const GAP = 0.16 // metres to keep from a wall, for the awnings and ledges that stand out of it
 const SOON = [0, 0.12, 0.24, 0.36] // s from now: a corner is seen before it is behind the drone
+const LATER = [0, 0.2, 0.4, 0.6] // the same for the pilot's camera, which has farther to go
+const ENOUGH = 1.2 // metres from the drone that the camera of the pilot rises for, rather than come closer
+const RISES = [0, 0.25, 0.5, 0.75, 1, 1.25] // rad
+const STEEPEST = 1.45
+
+const UP = new THREE.Vector3(0, 1, 0)
 
 const { clamp, smoothstep } = THREE.MathUtils
 const turnOf = angle => Math.atan2(Math.sin(angle), Math.cos(angle))
@@ -47,6 +55,80 @@ class Spring {
   }
 }
 
+/** How much of the way from the drone to a point the camera can go. */
+function freeWay({ place, fromScene, beyond }, from, to) {
+  const more = 1 + GAP / from.distanceTo(to)
+  const share = place.free(fromScene(from), fromScene(beyond.lerpVectors(from, to, more)))
+  return clamp(share * more - more + 1, NEAR, 1)
+}
+
+/** How high the pilot's camera looks: between the drone and the floor, as far as the drone stays in the picture. */
+export const middleOf = height => Math.max(height * 0.6 + 0.3, height - 0.4)
+
+/**
+ * The camera that the pilot turns around the drone. It stands where they put it, and when a
+ * building comes in between it rises and draws near, looking the same way all along.
+ */
+export class Roam {
+  constructor(camera, place, fromScene) {
+    Object.assign(this, { camera, place, fromScene })
+    this.snap = true
+    this.reach = new Spring() // share of the way that is free
+    this.rise = new Spring()
+    this.was = new THREE.Vector3()
+    this.pace = new THREE.Vector3()
+    this.away = new THREE.Vector3()
+    this.at = new THREE.Vector3()
+    this.to = new THREE.Vector3()
+    this.beyond = new THREE.Vector3()
+    this.round = new THREE.Spherical()
+  }
+
+  /** `seat` is where the pilot put the camera and `aim` what it looks at there. */
+  update(dt, drone, seat, aim) {
+    const { camera, snap } = this, at = drone.position
+    dt = Math.max(dt, 1e-4)
+    this.snap = false
+    if (snap) this.was.copy(at), this.pace.set(0, 0, 0)
+    this.pace.lerp(this.to.subVectors(at, this.was).divideScalar(dt), ease(12, dt))
+    this.was.copy(at)
+
+    const least = Math.min(1, ENOUGH / seat.distanceTo(at))
+    let rise = 0, most = 0
+    for (const higher of RISES) {
+      const share = this.room(at, seat, aim, higher)
+      if (share > most) rise = higher, most = share
+      if (share >= least) break
+    }
+    if (snap) this.rise.set(rise)
+    else this.rise.follow(rise, 5, dt)
+    const reach = this.room(at, seat, aim, this.rise.at)
+    if (snap) this.reach.set(reach)
+    else this.reach.follow(reach, reach < this.reach.at ? 9 : 3, dt)
+    this.stand(at, seat, aim, this.rise.at)
+    camera.position.lerpVectors(at, this.to, this.reach.at)
+    camera.position.y = Math.max(camera.position.y, this.place.floor(this.fromScene(camera.position)) + 0.15)
+    camera.up.set(0, 1, 0)
+    camera.lookAt(this.away.subVectors(camera.position, this.away))
+  }
+
+  /** Where it would stand with all the room there is, in `to`, and which way from what it looks at, in `away`. */
+  stand(at, seat, aim, rise) {
+    this.round.setFromVector3(this.away.subVectors(seat, aim))
+    this.round.phi = Math.min(this.round.phi, Math.max(Math.PI / 2 - STEEPEST, this.round.phi - rise))
+    this.to.copy(aim).add(this.away.setFromSpherical(this.round))
+  }
+
+  /** How much of the way to there is free, now and soon. */
+  room(at, seat, aim, rise) {
+    this.stand(at, seat, aim, rise)
+    return Math.min(...LATER.map(time => {
+      const ahead = this.pace.clone().multiplyScalar(time)
+      return freeWay(this, this.at.copy(at).add(ahead), ahead.add(this.to))
+    }))
+  }
+}
+
 export class Chase {
   /** `place` knows what is in the way. `fromScene` gives its axes. */
   constructor(camera, place, fromScene) {
@@ -55,6 +137,7 @@ export class Chase {
     this.nod = this.lean = this.aside = 0
     this.heading = new Spring()
     this.slope = new Spring()
+    this.dip = new Spring() // how much farther down it looks when it is nearly above the drone
     this.slope.set(SLOPE)
     this.reach = 1 // share of the way back that is free
     this.pace = new THREE.Vector3()
@@ -64,6 +147,9 @@ export class Chase {
     this.beyond = new THREE.Vector3()
     this.from = new THREE.Vector3()
     this.to = new THREE.Vector3()
+    this.over = new THREE.Vector3()
+    this.look = new THREE.Quaternion()
+    this.view = new THREE.Matrix4()
   }
 
   /** `lean` is the roll of the picture in degrees, `next` where the next hoop is. */
@@ -102,11 +188,23 @@ export class Chase {
     else this.slope.follow(steep, 7, dt)
     const slope = this.slope.at, back = BACK * this.reach
     // It trails less the closer it is, or the drone would leave the picture.
-    camera.position.lerpVectors(at, this.anchor, this.reach).add(this.to.set(sin * back, back * Math.tan(slope), cos * back))
+    camera.position.lerpVectors(at, this.anchor, this.reach)
+    camera.position.add(this.to.set(sin * back, Math.max(back * Math.tan(slope), Math.sqrt(Math.max(0, CLOSE * CLOSE - back * back))), cos * back))
     camera.position.y = Math.max(camera.position.y, this.place.floor(this.fromScene(camera.position)) + 0.2)
     const share = this.free(at, camera.position)
-    if (share < 1) camera.position.lerpVectors(at, camera.position, share)
-    camera.rotation.set(BELOW - slope, heading, -this.lean * RAD, 'YXZ')
+    if (share < 1) {
+      const left = share * at.distanceTo(camera.position)
+      this.over.copy(at).setY(Math.max(camera.position.y, at.y + CLOSE))
+      camera.position.lerpVectors(at, camera.position, share)
+      // With its back against the wall there is only room above it.
+      const pressed = 1 - smoothstep(left, 0.15, 0.35)
+      if (pressed) camera.position.lerp(this.to.lerpVectors(at, this.over, this.free(at, this.over)), pressed)
+    }
+    const over = Math.atan2(camera.position.y - at.y, Math.hypot(camera.position.x - at.x, camera.position.z - at.z))
+    const dip = Math.max(0, over - LOWEST - slope + BELOW)
+    if (snap) this.dip.set(dip)
+    else this.dip.follow(dip, 14, dt)
+    camera.rotation.set(BELOW - slope - this.dip.at, heading, -this.lean * RAD, 'YXZ')
   }
 
   /** How much of the way back will be free some time from now. */
@@ -115,11 +213,20 @@ export class Chase {
     return this.free(from, this.to.set(from.x + Math.sin(turn) * BACK, from.y + BACK * Math.tan(SLOPE), from.z + Math.cos(turn) * BACK))
   }
 
-  /** How much of the way from the drone to a point the camera can go. */
   free(from, to) {
-    const more = 1 + GAP / from.distanceTo(to)
-    const share = this.place.free(this.fromScene(from), this.fromScene(this.beyond.lerpVectors(from, to, more)))
-    return clamp(share * more - more + 1, NEAR, 1)
+    return freeWay(this, from, to)
+  }
+
+  /** Watches a fall from where it began: it only goes down after the drone and keeps it in sight. */
+  fall(dt, drone) {
+    const { camera } = this, at = drone.position
+    const beside = Math.hypot(camera.position.x - at.x, camera.position.z - at.z)
+    const low = Math.max(at.y + Math.max(0.4, beside), this.place.floor(this.fromScene(camera.position)) + 0.2)
+    camera.position.y += Math.min(0, low - camera.position.y) * ease(5, dt)
+    const share = this.free(at, camera.position)
+    if (share < 1) camera.position.lerp(this.to.lerpVectors(at, camera.position, share), ease(10, dt))
+    this.look.setFromRotationMatrix(this.view.lookAt(camera.position, at, UP))
+    camera.quaternion.slerp(this.look, ease(8, dt))
   }
 
   /** How far to look aside so that a hoop that is about to leave the picture stays in it. */

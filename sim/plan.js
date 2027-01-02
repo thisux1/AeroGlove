@@ -197,9 +197,10 @@ export class Volumes {
   /** Which share of the way from a to b is free. */
   free(a, b) {
     let share = 1
-    const seen = new Set()
-    for (const p of [a, b, a.map((v, i) => (v + b[i]) / 2)]) {
-      for (const box of this._at(p[0], p[1])) {
+    const seen = new Set(), steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / this.cell * 2)
+    for (let k = 0; k <= steps; k++) {
+      const s = k / Math.max(1, steps)
+      for (const box of this._at(a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1]))) {
         if (seen.has(box)) continue
         seen.add(box)
         let from = 0, to = 1

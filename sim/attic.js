@@ -22,6 +22,17 @@ const ROOF_ROWS = 26
 const RAFTERS = { first: FAR + 0.5, every: 0.95, width: 0.085 }
 const roofAt = x => RIDGE - Math.abs(x) * (RIDGE - KNEE_WALL) / HALF_WIDTH
 
+/** Which share of the way from a to b is inside the room, in the axes of room.py. */
+export function insideOf([x, y, z], b) {
+  const pitch = (RIDGE - KNEE_WALL) / HALF_WIDTH, [dx, dy, dz] = [b[0] - x, b[1] - y, b[2] - z]
+  let share = 1
+  for (const [towards, left] of [[dx, -FAR - x], [-dx, BACK + x], [dy, HALF_WIDTH - y], [-dy, HALF_WIDTH + y], [-dz, z],
+    [pitch * dy + dz, RIDGE - pitch * y - z], [dz - pitch * dy, RIDGE + pitch * y - z]]) {
+    if (towards > 1e-9) share = Math.min(share, Math.max(0, left) / towards)
+  }
+  return share
+}
+
 export const WINDOW = { width: 2.8, height: LINTEL - SILL, center: new THREE.Vector3(0, (SILL + LINTEL) / 2, FAR) }
 // Both on the right side of the roof, which the sun only grazes. Rows count from the ridge.
 const SKYLIGHTS = [3, 8].map(rafter => ({

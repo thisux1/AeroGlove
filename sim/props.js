@@ -2,6 +2,7 @@
 // tools/props.mjs in one file, and one draw call shows all of them.
 import * as THREE from 'three'
 import { GLSL } from './facade.js'
+import { opensUp } from './sight.js'
 
 /** What the shader does with a part, by the name of its material. */
 const PARTS = {
@@ -76,6 +77,7 @@ export function propMaterial(time) {
       diffuseColor.rgb *= 1.0 - wall * clamp(dirt, -0.12, 0.6) * vec3(0.92, 1.0, 1.1);
     }`
   material.onBeforeCompile = shader => {
+    opensUp(shader)
     shader.uniforms.time = time
     shader.vertexShader = `attribute float part;\nvarying float vPart;\nvarying vec3 vSpot;\nvarying vec3 vFace;\nvarying vec2 vCopy;\nuniform float time;\n${shader.vertexShader}`
       // Only `paint` takes the colour of the copy.

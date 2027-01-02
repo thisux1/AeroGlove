@@ -2,7 +2,7 @@
 // that tools/bake.mjs worked out. Only the sun is live, for the shadows of what flies.
 import * as THREE from 'three'
 import { buildAir } from './air.js'
-import { DRAWINGS, LAMPS, layAttic, LIGHT_RANGE, SHADE_GLOW, SUN, WINDOW } from './attic.js'
+import { DRAWINGS, insideOf, LAMPS, layAttic, LIGHT_RANGE, SHADE_GLOW, SUN, WINDOW } from './attic.js'
 import { HOOPS, TARGETS } from './course.js'
 
 const VIEW = { azimuth: 137, bottom: -9.6, top: 43.2 } // degrees that view.webp covers
@@ -272,7 +272,7 @@ export const attic = {
   exposure: 1.25,
   orbit: { from: [0.5, 0.3, 1.9], most: 4.5 },
   floor: () => 0,
-  free: () => 1,
+  free: insideOf,
 
   async build(scene, { small }) {
     scene.add(...sunbeam(small ? 1024 : 2048))
